@@ -1,0 +1,6 @@
+{
+  "name": "Open browser",
+  "description": "Desktop-class Chromium Android browser that defaults to desktop browser identity for layouts and logins",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

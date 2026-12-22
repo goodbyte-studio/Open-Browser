@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Bold desktop browser window silhouette with cutout viewport and window dots -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M31,32 L77,32 Q83,32 83,38 L83,70 Q83,76 77,76 L31,76 Q25,76 25,70 L25,38 Q25,32 31,32 Z M29,43 L79,43 L79,69 Q79,72 76,72 L32,72 Q29,72 29,69 Z M33,35.6 A2,2 0 1,0 33,39.6 A2,2 0 1,0 33,35.6 Z M39.5,35.6 A2,2 0 1,0 39.5,39.6 A2,2 0 1,0 39.5,35.6 Z M46,35.6 A2,2 0 1,0 46,39.6 A2,2 0 1,0 46,35.6 Z" />
+    <!-- Subtle inner desktop globe ring -->
+    <path
+        android:fillColor="#93C5FD"
+        android:fillType="evenOdd"
+        android:pathData="M54,48 A10,10 0 1,0 54,68 A10,10 0 1,0 54,48 Z M54,51 A7,7 0 1,0 54,65 A7,7 0 1,0 54,51 Z" />
+    <path
+        android:fillColor="#93C5FD"
+        android:pathData="M45,56.8 L63,56.8 L63,59.2 L45,59.2 Z" />
+    <path
+        android:fillColor="#93C5FD"
+        android:fillType="evenOdd"
+        android:pathData="M54,48.5 C50,48.5 48.2,52.8 48.2,58 C48.2,63.2 50,67.5 54,67.5 C58,67.5 59.8,63.2 59.8,58 C59.8,52.8 58,48.5 54,48.5 Z M54,51.2 C56.1,51.2 57.3,54.2 57.3,58 C57.3,61.8 56.1,64.8 54,64.8 C51.9,64.8 50.7,61.8 50.7,58 C50.7,54.2 51.9,51.2 54,51.2 Z" />
+</vector>
