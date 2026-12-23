@@ -10,11 +10,11 @@ This is not a standalone Chromium distribution, and desktop Chrome extension com
 
 ## Development
 
-- Android Studio and the Android SDK version declared in `app/build.gradle.kts`
+- Android Studio and the Android SDK version declared in `app/build.gradle.kts` (currently compile SDK 37).
 - Android 7.0 (API 24) or newer device/emulator
-- Gradle wrapper included in the repository
+- Gradle wrapper 9.3.1 (`gradlew` shell script; a Windows `gradlew.bat` is not included)
 
-Open the project in Android Studio, synchronize Gradle and configure local debug signing if required. Run the app configuration on a test device.
+Open the project in Android Studio and synchronize Gradle. The debug signing configuration expects a local `debug.keystore` in the repository root (gitignored); configure it before assembling or installing a debug APK. Run the app configuration on a test device. Unit tests can be run from Android Studio's Gradle panel, or use `./gradlew :app:testDebugUnitTest` in a compatible Unix shell after setting up the required SDK and signing configuration.
 
 ## Project structure
 
@@ -29,6 +29,10 @@ Open the project in Android Studio, synchronize Gradle and configure local debug
 ## Status
 
 Experimental project, not a stable browser release. Do not use it to circumvent website access restrictions or workplace security controls. Test with non-sensitive sites and dummy accounts.
+
+## License status
+
+No `LICENSE` file has been published for this repository. Source visibility alone is not a license grant; confirm redistribution terms with the maintainer.
 
 ## Goodbyte Studio
 
