@@ -29,3 +29,7 @@ Open the project in Android Studio, synchronize Gradle and configure local debug
 ## Status
 
 Experimental project, not a stable browser release. Do not use it to circumvent website access restrictions or workplace security controls. Test with non-sensitive sites and dummy accounts.
+
+## Goodbyte Studio
+
+Explore the [Goodbyte Studio project portfolio](https://goodbyte-studio.github.io/goodbyte-studio-site/) for the studio's current project listings and updates.
