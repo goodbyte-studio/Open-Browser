@@ -30,6 +30,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
@@ -70,6 +73,8 @@ fun StartPage(
     onSearchTap: () -> Unit,
     onQuickLinkClick: (String) -> Unit,
     onOpenBookmarks: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenDownloads: () -> Unit,
     onOpenIdentitySheet: () -> Unit,
     onToggleWorkspaceShell: () -> Unit,
     onOpenEngineInfo: () -> Unit,
@@ -242,6 +247,17 @@ fun StartPage(
             }
 
             Spacer(modifier = Modifier.height(26.dp))
+            // Library actions are secondary to the address field, but one tap away.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StartLibraryTile(Icons.Rounded.Bookmarks, "Bookmarks", onOpenBookmarks, Modifier.weight(1f))
+                StartLibraryTile(Icons.Rounded.History, "History", onOpenHistory, Modifier.weight(1f))
+                StartLibraryTile(Icons.Rounded.Download, "Downloads", onOpenDownloads, Modifier.weight(1f))
+            }
+            Spacer(modifier = Modifier.height(22.dp))
+
             // Site mode, workspace and privacy settings remain reachable, below quick links.
             val isDesktopIdentity = activeIdentity.effectiveDesktopLayout
             val chipBg by animateColorAsState(
@@ -401,6 +417,31 @@ fun StartPage(
             Spacer(modifier = Modifier.height(10.dp))
 
             Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun StartLibraryTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.minimumInteractiveComponentSize(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
