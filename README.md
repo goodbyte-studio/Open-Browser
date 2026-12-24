@@ -1,5 +1,9 @@
 # Open browser
 
+**[Product website and Android preview downloads](https://goodbyte-studio.github.io/Open-Browser/)** · [Verified 1.0 preview release](https://github.com/goodbyte-studio/Open-Browser/releases/tag/v1.0-preview.1)
+
+The current preview is debug-signed and installs alongside the original application. Physical-device interaction testing is still pending.
+
 A simple, lightweight, and reliable Android desktop-browser simulator built with Kotlin, Jetpack Compose, Material 3, Room, DataStore, and Android System WebView (`androidx.webkit`).
 
 Open browser provides a familiar, clean interface inspired by modern mobile browsers so users can browse websites with desktop layouts by default, keep login sessions persistent where websites permit, and manage bookmarks and tabs effortlessly—with no affiliation to Google Chrome or third-party branding.
