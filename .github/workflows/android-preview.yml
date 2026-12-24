@@ -1,0 +1,41 @@
+name: Android preview validation
+on:
+  push:
+    branches: [review/android-ui-preview]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Install compile SDK
+        run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - name: Generate local CI test-app signing key
+        run: |
+          keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Android CI Test"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile and test
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Verify test APK
+        run: |
+          test -f app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk | head -n 5
+          mkdir -p evidence
+          sha256sum app/build/outputs/apk/debug/app-debug.apk > evidence/SHA256SUMS
+          git archive --format=zip --prefix=open-browser/ HEAD > evidence/source.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-review-evidence
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/test-results/testDebugUnitTest/
+            evidence/
