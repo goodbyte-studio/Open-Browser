@@ -613,6 +613,8 @@ fun BrowserScreen(
                                                 onSearchTap = { viewModel.startEditingOmnibox() },
                                                 onQuickLinkClick = { viewModel.navigateTo(it) },
                                                 onOpenBookmarks = { viewModel.openBookmarksScreen() },
+                                                onOpenHistory = { viewModel.openHistoryScreen() },
+                                                onOpenDownloads = { viewModel.openDownloadsScreen() },
                                                 onOpenIdentitySheet = { viewModel.openIdentitySheet() },
                                                 onToggleWorkspaceShell = {
                                                     viewModel.setDesktopShellEnabled(!state.isDesktopShellEnabled)
