@@ -15,11 +15,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
-      - name: Install compile SDK
-        run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - name: Install compile SDK with runner SDK manager
+        run: |
+          command -v sdkmanager
+          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
       - name: Generate local CI test-app signing key
         run: |
+          test ! -f debug.keystore
           keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Android CI Test"
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile and test
