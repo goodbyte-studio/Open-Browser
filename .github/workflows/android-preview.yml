@@ -3,6 +3,9 @@ on:
   push:
     branches: [review/android-ui-preview]
   workflow_dispatch:
+concurrency:
+  group: android-ui-preview
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -15,10 +18,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Install compile SDK with runner SDK manager
-        run: |
-          command -v sdkmanager
-          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
+      - name: Install compile SDK
+        run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
       - name: Generate local CI test-app signing key
         run: |
           test ! -f debug.keystore
