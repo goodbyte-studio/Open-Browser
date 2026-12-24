@@ -91,12 +91,12 @@ fun StartPage(
                 .padding(horizontal = 24.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(modifier = Modifier.height(34.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Minimal brand emblem & wordmark (Open browser identity only)
             Box(
                 modifier = Modifier
-                    .size(62.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
@@ -105,7 +105,7 @@ fun StartPage(
                     imageVector = Icons.Rounded.DesktopWindows,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(24.dp),
                 )
             }
 
@@ -113,12 +113,136 @@ fun StartPage(
 
             Text(
                 text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
+            // Centered Chrome-style tonal pill search/URL bar
+            val searchInteraction = remember { MutableInteractionSource() }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .pressScale(searchInteraction, pressedScale = 0.985f)
+                    .clip(RoundedCornerShape(28.dp))
+                    .clickable(
+                        interactionSource = searchInteraction,
+                        indication = androidx.compose.material3.ripple(),
+                        onClick = onSearchTap,
+                    )
+                    .testTag("start_page_search_card"),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = RoundedCornerShape(28.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 22.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.start_page_search_hint_dynamic,
+                            searchEngine.displayName,
+                        ),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            // 4-column circular shortcuts: pinned bookmarks + top visited sites (fallback to defaults when brand-new)
+            val displayItems = if (shortcuts.isNotEmpty()) {
+                shortcuts
+            } else {
+                DefaultQuickLinks.take(4).map { link ->
+                    StartPageShortcut(
+                        id = "default_${link.title.lowercase().replace(' ', '_')}",
+                        title = link.title,
+                        url = link.url,
+                        favicon = null,
+                        isPinned = false,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(
+                        if (shortcuts.isNotEmpty()) R.string.start_page_top_sites_label
+                        else R.string.start_page_shortcuts_title
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = stringResource(R.string.bookmarks_manage_action),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onOpenBookmarks)
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .testTag("start_page_manage_bookmarks_link"),
+                    )
+                    Text(
+                        text = stringResource(R.string.start_page_about_action),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onOpenEngineInfo)
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .testTag("start_page_engine_info_link"),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            val rows = displayItems.chunked(4)
+            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                for (rowItems in rows) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (item in rowItems) {
+                            CircularShortcutTile(
+                                shortcut = item,
+                                onClick = { onQuickLinkClick(item.url) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        repeat(4 - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(26.dp))
+            // Site mode, workspace and privacy settings remain reachable, below quick links.
             val isDesktopIdentity = activeIdentity.effectiveDesktopLayout
             val chipBg by animateColorAsState(
                 targetValue = if (isDesktopIdentity) {
@@ -274,129 +398,7 @@ fun StartPage(
                 }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
-
-            // Centered Chrome-style tonal pill search/URL bar
-            val searchInteraction = remember { MutableInteractionSource() }
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .pressScale(searchInteraction, pressedScale = 0.985f)
-                    .clip(RoundedCornerShape(28.dp))
-                    .clickable(
-                        interactionSource = searchInteraction,
-                        indication = androidx.compose.material3.ripple(),
-                        onClick = onSearchTap,
-                    )
-                    .testTag("start_page_search_card"),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                shape = RoundedCornerShape(28.dp),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 22.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Text(
-                        text = stringResource(
-                            R.string.start_page_search_hint_dynamic,
-                            searchEngine.displayName,
-                        ),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(30.dp))
-
-            // 4-column circular shortcuts: pinned bookmarks + top visited sites (fallback to defaults when brand-new)
-            val displayItems = if (shortcuts.isNotEmpty()) {
-                shortcuts
-            } else {
-                DefaultQuickLinks.take(4).map { link ->
-                    StartPageShortcut(
-                        id = "default_${link.title.lowercase().replace(' ', '_')}",
-                        title = link.title,
-                        url = link.url,
-                        favicon = null,
-                        isPinned = false,
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(
-                        if (shortcuts.isNotEmpty()) R.string.start_page_top_sites_label
-                        else R.string.start_page_shortcuts_title
-                    ),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = stringResource(R.string.bookmarks_manage_action),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onOpenBookmarks)
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                            .testTag("start_page_manage_bookmarks_link"),
-                    )
-                    Text(
-                        text = stringResource(R.string.start_page_about_action),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onOpenEngineInfo)
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                            .testTag("start_page_engine_info_link"),
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            val rows = displayItems.chunked(4)
-            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                for (rowItems in rows) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        for (item in rowItems) {
-                            CircularShortcutTile(
-                                shortcut = item,
-                                onClick = { onQuickLinkClick(item.url) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        repeat(4 - rowItems.size) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
+            Spacer(modifier = Modifier.height(10.dp))
 
             Spacer(modifier = Modifier.height(24.dp))
         }
@@ -427,7 +429,7 @@ private fun CircularShortcutTile(
             Box(
                 modifier = Modifier
                     .size(54.dp)
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainer),
                 contentAlignment = Alignment.Center,
             ) {
