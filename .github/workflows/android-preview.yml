@@ -23,19 +23,22 @@ jobs:
           keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Android CI Test"
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile and test
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assemblePreview :app:assembleDebugAndroidTest
       - name: Verify test APK
         run: |
-          test -f app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk | head -n 5
+          test -f app/build/outputs/apk/preview/app-preview.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose app/build/outputs/apk/preview/app-preview.apk
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging app/build/outputs/apk/preview/app-preview.apk > evidence-manifest.txt
+          grep -F "package: name='com.aistudio.openbrowser.kvrpzm.preview'" evidence-manifest.txt
+          head -n 5 evidence-manifest.txt
           mkdir -p evidence
-          sha256sum app/build/outputs/apk/debug/app-debug.apk > evidence/SHA256SUMS
+          mv evidence-manifest.txt evidence/manifest.txt
+          sha256sum app/build/outputs/apk/preview/app-preview.apk > evidence/SHA256SUMS
           git archive --format=zip --prefix=open-browser/ HEAD > evidence/source.zip
       - uses: actions/upload-artifact@v4
         with:
           name: android-review-evidence
           path: |
-            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/preview/app-preview.apk
             app/build/test-results/testDebugUnitTest/
             evidence/
