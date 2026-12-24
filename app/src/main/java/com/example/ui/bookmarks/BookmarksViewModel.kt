@@ -37,7 +37,7 @@ data class BookmarksUiState(
     val snackbarMessage: String? = null,
 ) {
     val canReorder: Boolean
-        get() = searchQuery.isBlank() && visibleBookmarks.size > 1 && selectedTab != BookmarkFilterTab.PINNED
+        get() = searchQuery.isBlank() && visibleBookmarks.size > 1
 }
 
 private data class FilterState(
@@ -97,7 +97,9 @@ class BookmarksViewModel(
         } else {
             when (filter.tab) {
                 BookmarkFilterTab.ALL -> bookmarks
-                BookmarkFilterTab.PINNED -> bookmarks.filter { it.isPinned }
+                BookmarkFilterTab.PINNED -> bookmarks
+                    .filter { it.isPinned }
+                    .sortedWith(compareBy<BookmarkEntity> { it.pinnedPosition }.thenByDescending { it.updatedAt })
                 BookmarkFilterTab.FOLDER -> bookmarks.filter { it.folderId == filter.activeFolderId }
             }
         }
@@ -192,6 +194,22 @@ class BookmarksViewModel(
         }
     }
 
+    fun saveNewBookmark(
+        title: String,
+        url: String,
+        folderId: Long?,
+        isPinned: Boolean,
+        onResult: (SaveBookmarkResult) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val result = repository.saveNewBookmark(title, url, folderId, isPinned)
+            if (result is SaveBookmarkResult.Saved) {
+                emitMessage("Bookmark saved")
+            }
+            onResult(result)
+        }
+    }
+
     fun updateBookmark(
         existing: BookmarkEntity,
         title: String,
@@ -231,7 +249,11 @@ class BookmarksViewModel(
 
     fun persistBookmarkOrder(orderedIds: List<Long>) {
         viewModelScope.launch {
-            repository.reorderBookmarks(orderedIds)
+            if (filterState.value.tab == BookmarkFilterTab.PINNED) {
+                repository.reorderPinnedBookmarks(orderedIds)
+            } else {
+                repository.reorderBookmarks(orderedIds)
+            }
         }
     }
 

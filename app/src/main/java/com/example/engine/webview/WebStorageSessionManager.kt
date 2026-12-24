@@ -58,6 +58,14 @@ object WebStorageSessionManager {
         }
     }
 
+    suspend fun clearAllCookiesAndWait() = suspendCancellableCoroutine<Unit> { continuation ->
+        clearAllCookies {
+            if (continuation.isActive) {
+                continuation.resume(Unit)
+            }
+        }
+    }
+
     fun clearSessionCookies(onComplete: (() -> Unit)? = null) {
         runCatching {
             val manager = CookieManager.getInstance()

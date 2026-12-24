@@ -1,27 +1,22 @@
 package com.example.ui.settings
 
-import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -31,21 +26,26 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Cookie
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DesktopWindows
+import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.LockClock
-import androidx.compose.material.icons.rounded.Logout
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -65,29 +65,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
-import com.example.engine.webview.StoredSiteInfo
-import com.example.ui.theme.LocalBrowserStatusColors
+import com.example.core.model.ALLOWED_TEXT_ZOOM_PERCENTAGES
+import com.example.core.model.AppThemeMode
+import com.example.core.model.BrowserIdentityPreset
+import com.example.core.model.BrowserIdentitySelection
+import com.example.core.model.SearchEngine
+import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    onClearAllEngineData: () -> Unit,
-    onOpenEngineInfo: () -> Unit,
+    onClearCookiesAndWebsiteData: (onComplete: () -> Unit) -> Unit,
+    onClearAllEngineData: (resetOverrides: Boolean, onComplete: () -> Unit) -> Unit,
+    onOpenProxy: () -> Unit = {},
+    onOpenMockLocation: () -> Unit = {},
+    onOpenAbout: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    proxySummary: String? = null,
+    mockLocationSummary: String? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    var showClearCookiesDialog by remember { mutableStateOf(false) }
+    var showDefaultIdentityDialog by remember { mutableStateOf(false) }
+    var showSearchEngineDialog by remember { mutableStateOf(false) }
+    var showAppearanceDialog by remember { mutableStateOf(false) }
+    var showTextSizeDialog by remember { mutableStateOf(false) }
+    var showClearCookiesDataDialog by remember { mutableStateOf(false) }
     var showClearAllDataDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.snackbarMessage) {
@@ -96,13 +106,7 @@ fun SettingsScreen(
         viewModel.consumeSnackbar()
     }
 
-    BackHandler {
-        if (state.isViewingSites) {
-            viewModel.closeStoredSitesView()
-        } else {
-            onBack()
-        }
-    }
+    BackHandler(onBack = onBack)
 
     Scaffold(
         modifier = modifier
@@ -124,13 +128,7 @@ fun SettingsScreen(
                     ),
                     navigationIcon = {
                         IconButton(
-                            onClick = {
-                                if (state.isViewingSites) {
-                                    viewModel.closeStoredSitesView()
-                                } else {
-                                    onBack()
-                                }
-                            },
+                            onClick = onBack,
                             modifier = Modifier.testTag("settings_back_button"),
                         ) {
                             Icon(
@@ -141,10 +139,7 @@ fun SettingsScreen(
                     },
                     title = {
                         Text(
-                            text = stringResource(
-                                if (state.isViewingSites) R.string.settings_view_sites_title
-                                else R.string.settings_title
-                            ),
+                            text = stringResource(R.string.settings_title_simple),
                             style = MaterialTheme.typography.headlineSmall,
                         )
                     },
@@ -153,120 +148,220 @@ fun SettingsScreen(
             }
         },
     ) { innerPadding ->
-        if (state.isViewingSites) {
-            StoredSitesContent(
-                sites = state.storedSites,
-                isLoading = state.isLoadingSites,
-                onClearSite = { viewModel.clearDataForSite(it) },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-            )
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            SettingsGroupHeader(stringResource(R.string.settings_section_browsing_display))
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                SettingsSection(title = stringResource(R.string.settings_section_sessions)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // 0. Start in Desktop Emulator Shell
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.DesktopWindows,
+                        title = stringResource(R.string.settings_desktop_shell_title),
+                        subtitle = stringResource(R.string.settings_desktop_shell_desc),
+                        checked = state.desktopShellEnabled,
+                        onCheckedChange = { viewModel.setDesktopShellEnabled(it) },
+                        testTag = "settings_desktop_shell_switch",
+                    )
+                    SettingsDivider()
+
+                    // 1. Default browser identity (Windows / macOS / Linux / Android / iPhone / Custom)
+                    SettingsActionRow(
+                        icon = Icons.Rounded.Language,
+                        title = stringResource(R.string.settings_default_identity_title),
+                        subtitle = "${state.defaultIdentity.displayLabel} · " + if (state.defaultIdentity.effectiveDesktopLayout) {
+                            stringResource(R.string.shield_layout_desktop)
+                        } else {
+                            stringResource(R.string.shield_layout_mobile)
+                        },
+                        onClick = { showDefaultIdentityDialog = true },
+                        testTag = "settings_default_identity_row",
+                    )
+                    SettingsDivider()
+
+                    // 2. Search engine
+                    SettingsActionRow(
+                        icon = Icons.Rounded.Search,
+                        title = stringResource(R.string.settings_search_engine_title),
+                        subtitle = state.searchEngine.displayName,
+                        onClick = { showSearchEngineDialog = true },
+                        testTag = "settings_search_engine_row",
+                    )
+                    SettingsDivider()
+
+                    // 3. Appearance (System / Light / Dark)
+                    SettingsActionRow(
+                        icon = Icons.Rounded.Palette,
+                        title = stringResource(R.string.settings_appearance_title),
+                        subtitle = state.appThemeMode.displayName,
+                        onClick = { showAppearanceDialog = true },
+                        testTag = "settings_appearance_row",
+                    )
+                    SettingsDivider()
+
+                    // 4. Page text size / zoom (90% - 150%)
+                    SettingsActionRow(
+                        icon = Icons.Rounded.FormatSize,
+                        title = stringResource(R.string.settings_text_size_title),
+                        subtitle = "${state.pageTextZoomPercent}%",
+                        onClick = { showTextSizeDialog = true },
+                        testTag = "settings_text_size_row",
+                    )
+                    SettingsDivider()
+
+                    // 5. Pull to refresh
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.Refresh,
+                        title = stringResource(R.string.settings_pull_refresh_title),
+                        subtitle = stringResource(R.string.settings_pull_refresh_desc),
+                        checked = state.pullToRefreshEnabled,
+                        onCheckedChange = { viewModel.setPullToRefreshEnabled(it) },
+                        testTag = "settings_pull_refresh_switch",
+                    )
+                }
+            }
+
+            SettingsGroupHeader(stringResource(R.string.settings_section_privacy_data))
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // 6. Keep login sessions enabled
                     SettingsSwitchRow(
                         icon = Icons.Rounded.Security,
-                        title = stringResource(R.string.settings_keep_logged_in_title),
-                        subtitle = stringResource(R.string.settings_keep_logged_in_desc),
+                        title = stringResource(R.string.settings_keep_sessions_title),
+                        subtitle = stringResource(R.string.settings_keep_sessions_desc),
                         checked = state.keepMeLoggedIn,
                         onCheckedChange = { viewModel.setKeepMeLoggedIn(it) },
                         testTag = "settings_keep_logged_in_switch",
                     )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
-                    SettingsSwitchRow(
-                        icon = Icons.Rounded.LockClock,
-                        title = stringResource(R.string.settings_clear_on_exit_title),
-                        subtitle = stringResource(R.string.settings_clear_on_exit_desc),
-                        checked = state.clearDataOnExit,
-                        onCheckedChange = { viewModel.setClearDataOnExit(it) },
-                        testTag = "settings_clear_on_exit_switch",
-                    )
-                }
+                    SettingsDivider()
 
-                SettingsSection(title = stringResource(R.string.settings_section_site_data)) {
+                    // VPN / Proxy (live verified locations)
                     SettingsActionRow(
-                        icon = Icons.Rounded.Storage,
-                        title = stringResource(R.string.settings_view_sites_title),
-                        subtitle = stringResource(R.string.settings_view_sites_desc),
-                        onClick = { viewModel.openStoredSitesView() },
-                        testTag = "settings_view_sites_row",
+                        icon = Icons.Rounded.VpnKey,
+                        title = stringResource(R.string.settings_proxy_vpn_title),
+                        subtitle = proxySummary ?: stringResource(R.string.settings_proxy_vpn_desc),
+                        onClick = onOpenProxy,
+                        testTag = "settings_proxy_vpn_row",
                     )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant,
+                    SettingsDivider()
+
+                    // Mock location override
+                    SettingsActionRow(
+                        icon = Icons.Rounded.LocationOn,
+                        title = stringResource(R.string.settings_mock_location_title),
+                        subtitle = mockLocationSummary ?: stringResource(R.string.settings_mock_location_desc),
+                        onClick = onOpenMockLocation,
+                        testTag = "settings_mock_location_row",
                     )
+                    SettingsDivider()
+
+                    // 7. Clear cookies and website data
                     SettingsActionRow(
                         icon = Icons.Rounded.Cookie,
-                        title = stringResource(R.string.settings_clear_cookies_title),
-                        subtitle = stringResource(R.string.settings_clear_cookies_desc),
-                        onClick = { showClearCookiesDialog = true },
+                        title = stringResource(R.string.settings_clear_cookies_site_data_title),
+                        subtitle = stringResource(R.string.settings_clear_cookies_site_data_desc),
+                        onClick = { showClearCookiesDataDialog = true },
                         testTag = "settings_clear_cookies_row",
                     )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
+                    SettingsDivider()
+
+                    // 8. Clear browsing data
                     SettingsActionRow(
                         icon = Icons.Rounded.DeleteOutline,
-                        title = stringResource(R.string.settings_clear_site_data_title),
-                        subtitle = stringResource(R.string.settings_clear_site_data_desc),
+                        title = stringResource(R.string.settings_clear_browsing_data_title),
+                        subtitle = stringResource(R.string.settings_clear_browsing_data_desc),
                         isDestructive = true,
                         onClick = { showClearAllDataDialog = true },
                         testTag = "settings_clear_all_data_row",
                     )
-                }
+                    SettingsDivider()
 
-                SettingsSection(title = stringResource(R.string.settings_section_defaults)) {
-                    SettingsSwitchRow(
-                        icon = Icons.Rounded.DesktopWindows,
-                        title = stringResource(R.string.settings_default_desktop_title),
-                        subtitle = stringResource(R.string.settings_default_desktop_desc),
-                        checked = state.defaultDesktopMode,
-                        onCheckedChange = { viewModel.setDefaultDesktopMode(it) },
-                        testTag = "settings_default_desktop_switch",
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
+                    // 9. About Open browser
                     SettingsActionRow(
                         icon = Icons.Rounded.Info,
-                        title = stringResource(R.string.settings_engine_info_title),
-                        subtitle = stringResource(R.string.settings_engine_info_desc),
-                        onClick = onOpenEngineInfo,
-                        testTag = "settings_engine_info_row",
+                        title = stringResource(R.string.settings_about_title),
+                        subtitle = stringResource(R.string.settings_about_desc),
+                        onClick = onOpenAbout,
+                        testTag = "settings_about_row",
                     )
                 }
-
-                Text(
-                    text = stringResource(R.string.settings_http_only_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 6.dp),
-                )
             }
+
+            Text(
+                text = stringResource(R.string.settings_session_disclaimer_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 6.dp),
+            )
         }
     }
 
-    if (showClearCookiesDialog) {
+    if (showDefaultIdentityDialog) {
+        DefaultIdentityPickerDialog(
+            current = state.defaultIdentity,
+            onSave = { selection ->
+                showDefaultIdentityDialog = false
+                viewModel.setDefaultIdentity(selection)
+            },
+            onDismiss = { showDefaultIdentityDialog = false },
+        )
+    }
+
+    if (showSearchEngineDialog) {
+        SearchEnginePickerDialog(
+            selected = state.searchEngine,
+            onSelect = { engine ->
+                showSearchEngineDialog = false
+                viewModel.setSearchEngine(engine)
+            },
+            onDismiss = { showSearchEngineDialog = false },
+        )
+    }
+
+    if (showAppearanceDialog) {
+        AppearancePickerDialog(
+            selected = state.appThemeMode,
+            onSelect = { mode ->
+                showAppearanceDialog = false
+                viewModel.setAppThemeMode(mode)
+            },
+            onDismiss = { showAppearanceDialog = false },
+        )
+    }
+
+    if (showTextSizeDialog) {
+        TextSizePickerDialog(
+            selectedPercent = state.pageTextZoomPercent,
+            onSelect = { percent ->
+                showTextSizeDialog = false
+                viewModel.setPageTextZoomPercent(percent)
+            },
+            onDismiss = { showTextSizeDialog = false },
+        )
+    }
+
+    if (showClearCookiesDataDialog) {
         AlertDialog(
-            onDismissRequest = { showClearCookiesDialog = false },
-            title = { Text(stringResource(R.string.settings_clear_cookies_confirm_title)) },
-            text = { Text(stringResource(R.string.settings_clear_cookies_confirm_body)) },
+            onDismissRequest = { showClearCookiesDataDialog = false },
+            shape = RoundedCornerShape(24.dp),
+            title = { Text(stringResource(R.string.settings_clear_cookies_site_data_confirm_title)) },
+            text = { Text(stringResource(R.string.settings_clear_cookies_site_data_confirm_body)) },
             dismissButton = {
-                TextButton(onClick = { showClearCookiesDialog = false }) {
+                TextButton(onClick = { showClearCookiesDataDialog = false }) {
                     Text(stringResource(R.string.clear_dialog_cancel))
                 }
             },
@@ -276,8 +371,8 @@ fun SettingsScreen(
                         containerColor = MaterialTheme.colorScheme.error,
                     ),
                     onClick = {
-                        showClearCookiesDialog = false
-                        viewModel.clearAllCookies()
+                        showClearCookiesDataDialog = false
+                        viewModel.clearCookiesAndWebsiteData(onClearCookiesAndWebsiteData)
                     },
                     modifier = Modifier.testTag("settings_confirm_clear_cookies"),
                 ) {
@@ -288,10 +383,40 @@ fun SettingsScreen(
     }
 
     if (showClearAllDataDialog) {
+        var resetOverrides by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { showClearAllDataDialog = false },
+            shape = RoundedCornerShape(24.dp),
             title = { Text(stringResource(R.string.clear_dialog_title)) },
-            text = { Text(stringResource(R.string.clear_dialog_body)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = stringResource(R.string.clear_dialog_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { resetOverrides = !resetOverrides }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = resetOverrides,
+                            onCheckedChange = { resetOverrides = it },
+                            modifier = Modifier.testTag("settings_reset_overrides_checkbox"),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.clear_dialog_reset_overrides),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            },
             dismissButton = {
                 TextButton(onClick = { showClearAllDataDialog = false }) {
                     Text(stringResource(R.string.clear_dialog_cancel))
@@ -304,7 +429,7 @@ fun SettingsScreen(
                     ),
                     onClick = {
                         showClearAllDataDialog = false
-                        viewModel.clearAllWebsiteData(onClearAllEngineData)
+                        viewModel.clearAllBrowsingData(resetOverrides, onClearAllEngineData)
                     },
                     modifier = Modifier.testTag("settings_confirm_clear_all_data"),
                 ) {
@@ -316,169 +441,306 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun StoredSitesContent(
-    sites: List<StoredSiteInfo>,
-    isLoading: Boolean,
-    onClearSite: (StoredSiteInfo) -> Unit,
-    modifier: Modifier = Modifier,
+private fun SearchEnginePickerDialog(
+    selected: SearchEngine,
+    onSelect: (SearchEngine) -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val statusColors = LocalBrowserStatusColors.current
-
-    when {
-        isLoading -> {
-            Box(modifier = modifier, contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        }
-        sites.isEmpty() -> {
-            Box(modifier = modifier.padding(32.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        title = { Text(stringResource(R.string.settings_search_engine_dialog_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                SearchEngine.entries.forEach { engine ->
+                    Row(
                         modifier = Modifier
-                            .size(64.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center,
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onSelect(engine) }
+                            .padding(horizontal = 4.dp, vertical = 6.dp)
+                            .testTag("search_engine_option_${engine.name.lowercase()}"),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Storage,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(30.dp),
+                        RadioButton(
+                            selected = engine == selected,
+                            onClick = { onSelect(engine) },
                         )
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = stringResource(R.string.settings_sites_empty_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.settings_sites_empty_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
-        else -> {
-            LazyColumn(
-                modifier = modifier,
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                item {
-                    Text(
-                        text = stringResource(R.string.settings_http_only_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 6.dp),
-                    )
-                }
-                items(items = sites, key = { it.origin }) { site ->
-                    val sizeLabel = if (site.storageUsageBytes > 0L) {
-                        Formatter.formatShortFileSize(context, site.storageUsageBytes)
-                    } else {
-                        null
-                    }
-                    val statusLabel = buildString {
-                        append(
-                            if (site.hasCookies) context.getString(R.string.settings_cookies_present)
-                            else context.getString(R.string.settings_no_cookies_detected)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = engine.displayName,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
-                        if (sizeLabel != null) {
-                            append(" · $sizeLabel")
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = androidx.compose.foundation.BorderStroke(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Language,
-                                contentDescription = null,
-                                tint = if (site.hasCookies) statusColors.secure
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = site.host,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = statusLabel,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            TextButton(
-                                onClick = { onClearSite(site) },
-                                modifier = Modifier.testTag("clear_site_btn_${site.host}"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Logout,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(stringResource(R.string.settings_site_clear_action))
-                            }
-                        }
                     }
                 }
             }
-        }
-    }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.clear_dialog_cancel))
+            }
+        },
+    )
 }
 
 @Composable
-private fun SettingsSection(
-    title: String,
-    content: @Composable () -> Unit,
+private fun DefaultIdentityPickerDialog(
+    current: BrowserIdentitySelection,
+    onSave: (BrowserIdentitySelection) -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = androidx.compose.foundation.BorderStroke(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant,
-            ),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                content()
+    var selectedPreset by remember(current) { mutableStateOf(current.preset) }
+    var customUa by remember(current) { mutableStateOf(current.customUserAgent) }
+    var customDesktop by remember(current) { mutableStateOf(current.customUsesDesktopLayout) }
+    var validationError by remember { mutableStateOf<String?>(null) }
+    val customUaInvalidMsg = stringResource(R.string.identity_custom_ua_error)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        title = { Text(stringResource(R.string.settings_default_identity_dialog_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                BrowserIdentityPreset.entries.forEach { preset ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                selectedPreset = preset
+                                validationError = null
+                                if (preset != BrowserIdentityPreset.CUSTOM) {
+                                    onSave(
+                                        BrowserIdentitySelection(
+                                            preset = preset,
+                                            customUserAgent = customUa,
+                                            customUsesDesktopLayout = preset.defaultUsesDesktopLayout,
+                                        )
+                                    )
+                                }
+                            }
+                            .padding(horizontal = 4.dp, vertical = 6.dp)
+                            .testTag("default_identity_option_${preset.name.lowercase()}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = preset == selectedPreset,
+                            onClick = {
+                                selectedPreset = preset
+                                validationError = null
+                                if (preset != BrowserIdentityPreset.CUSTOM) {
+                                    onSave(
+                                        BrowserIdentitySelection(
+                                            preset = preset,
+                                            customUserAgent = customUa,
+                                            customUsesDesktopLayout = preset.defaultUsesDesktopLayout,
+                                        )
+                                    )
+                                }
+                            },
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = preset.displayName,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = preset.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                if (selectedPreset == BrowserIdentityPreset.CUSTOM) {
+                    Spacer(modifier = Modifier.size(6.dp))
+                    OutlinedTextField(
+                        value = customUa,
+                        onValueChange = {
+                            customUa = it
+                            validationError = null
+                        },
+                        label = { Text(stringResource(R.string.identity_custom_ua_label)) },
+                        placeholder = { Text(stringResource(R.string.identity_custom_ua_placeholder)) },
+                        singleLine = false,
+                        maxLines = 3,
+                        isError = validationError != null,
+                        supportingText = validationError?.let { msg -> { Text(msg) } },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_custom_ua_input"),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { customDesktop = !customDesktop }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.identity_custom_desktop_toggle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = customDesktop,
+                            onCheckedChange = { customDesktop = it },
+                            modifier = Modifier.testTag("settings_custom_ua_desktop_switch"),
+                        )
+                    }
+                }
             }
-        }
-    }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.clear_dialog_cancel))
+            }
+        },
+        confirmButton = {
+            if (selectedPreset == BrowserIdentityPreset.CUSTOM) {
+                Button(
+                    onClick = {
+                        if (!BrowserIdentitySelection.isValidCustomUserAgent(customUa)) {
+                            validationError = customUaInvalidMsg
+                        } else {
+                            onSave(
+                                BrowserIdentitySelection(
+                                    preset = BrowserIdentityPreset.CUSTOM,
+                                    customUserAgent = BrowserIdentitySelection.sanitizeCustomUserAgent(customUa),
+                                    customUsesDesktopLayout = customDesktop,
+                                )
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("settings_custom_ua_save_button"),
+                ) {
+                    Text(stringResource(R.string.identity_save_action))
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun SettingsGroupHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 6.dp),
+    )
+}
+
+@Composable
+private fun AppearancePickerDialog(
+    selected: AppThemeMode,
+    onSelect: (AppThemeMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        title = { Text(stringResource(R.string.settings_appearance_dialog_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                AppThemeMode.entries.forEach { mode ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onSelect(mode) }
+                            .padding(horizontal = 4.dp, vertical = 6.dp)
+                            .testTag("appearance_option_${mode.name.lowercase()}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = mode == selected,
+                            onClick = { onSelect(mode) },
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = mode.displayName,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.clear_dialog_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun TextSizePickerDialog(
+    selectedPercent: Int,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        title = { Text(stringResource(R.string.settings_text_size_dialog_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                ALLOWED_TEXT_ZOOM_PERCENTAGES.forEach { percent ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onSelect(percent) }
+                            .padding(horizontal = 4.dp, vertical = 6.dp)
+                            .testTag("text_size_option_$percent"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = percent == selectedPercent,
+                            onClick = { onSelect(percent) },
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = if (percent == 100) "100% (Default)" else "$percent%",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_text_size_preview),
+                                fontSize = (13f * (percent / 100f)).sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.clear_dialog_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun SettingsDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 64.dp, end = 14.dp),
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
 }
 
 @Composable
@@ -497,12 +759,20 @@ private fun SettingsSwitchRow(
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
         Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -539,6 +809,11 @@ private fun SettingsActionRow(
     } else {
         MaterialTheme.colorScheme.primary
     }
+    val containerColor = if (isDestructive) {
+        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)
+    } else {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+    }
 
     Row(
         modifier = Modifier
@@ -548,12 +823,20 @@ private fun SettingsActionRow(
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(22.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(containerColor),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(20.dp),
+            )
+        }
         Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -568,6 +851,7 @@ private fun SettingsActionRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        Spacer(modifier = Modifier.width(6.dp))
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,

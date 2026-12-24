@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,6 +41,8 @@ fun ErrorPage(
     onRetry: () -> Unit,
     onGoHome: () -> Unit,
     modifier: Modifier = Modifier,
+    isProxyActive: Boolean = false,
+    onDisconnectProxyAndRetry: (() -> Unit)? = null,
 ) {
     val statusColors = LocalBrowserStatusColors.current
     val accent = if (error.isSslError) statusColors.error else MaterialTheme.colorScheme.onSurfaceVariant
@@ -52,76 +55,104 @@ fun ErrorPage(
             .testTag("browser_error_page"),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.widthIn(max = 420.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(accent.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center,
+            Column(
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(
-                    imageVector = if (error.isSslError) Icons.Rounded.GppBad else Icons.Rounded.WifiOff,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(32.dp),
-                )
-            }
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(accent.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (error.isSslError) Icons.Rounded.GppBad else Icons.Rounded.WifiOff,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
 
-            Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
-            Text(
-                text = stringResource(
-                    if (error.isSslError) R.string.error_ssl_title else R.string.error_page_title
-                ),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = if (error.isSslError) {
-                    stringResource(R.string.error_ssl_body)
-                } else {
-                    error.description
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-
-            if (error.failingUrl.isNotBlank()) {
-                Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = error.failingUrl,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    text = stringResource(
+                        if (error.isSslError) R.string.error_ssl_title else R.string.error_page_title
+                    ),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
                     textAlign = TextAlign.Center,
                 )
-            }
 
-            Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(
-                    onClick = onGoHome,
-                    modifier = Modifier.testTag("error_home_button"),
-                ) {
-                    Text(stringResource(R.string.error_go_home))
+                Text(
+                    text = error.description.ifBlank {
+                        if (error.isSslError) stringResource(R.string.error_ssl_body)
+                        else stringResource(R.string.error_page_title)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+
+                if (error.isSslError && isProxyActive) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.error_ssl_proxy_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = statusColors.warning,
+                        textAlign = TextAlign.Center,
+                    )
                 }
-                if (!error.isSslError) {
-                    Button(
-                        onClick = onRetry,
-                        modifier = Modifier.testTag("error_retry_button"),
+
+                if (error.failingUrl.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = error.failingUrl,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(
+                        onClick = onGoHome,
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier.testTag("error_home_button"),
                     ) {
-                        Text(stringResource(R.string.error_retry))
+                        Text(stringResource(R.string.error_go_home))
+                    }
+                    when {
+                        error.isSslError && isProxyActive && onDisconnectProxyAndRetry != null -> {
+                            Button(
+                                onClick = onDisconnectProxyAndRetry,
+                                shape = RoundedCornerShape(24.dp),
+                                modifier = Modifier.testTag("error_disconnect_proxy_button"),
+                            ) {
+                                Text(stringResource(R.string.error_disconnect_proxy_retry))
+                            }
+                        }
+                        !error.isSslError -> {
+                            Button(
+                                onClick = onRetry,
+                                shape = RoundedCornerShape(24.dp),
+                                modifier = Modifier.testTag("error_retry_button"),
+                            ) {
+                                Text(stringResource(R.string.error_retry))
+                            }
+                        }
                     }
                 }
             }

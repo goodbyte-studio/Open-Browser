@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -175,6 +176,21 @@ fun BookmarksScreen(
                     },
                     actions = {
                         IconButton(
+                            onClick = {
+                                editorError = null
+                                editingRequest = BookmarkEditorRequest(
+                                    initialFolderId = state.activeFolderId,
+                                    initialPinned = state.selectedTab == BookmarkFilterTab.PINNED,
+                                )
+                            },
+                            modifier = Modifier.testTag("bookmarks_add_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = stringResource(R.string.bookmarks_add_cd),
+                            )
+                        }
+                        IconButton(
                             onClick = { showCreateFolderDialog = true },
                             modifier = Modifier.testTag("bookmarks_new_folder_button"),
                         ) {
@@ -215,7 +231,7 @@ fun BookmarksScreen(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(28.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
@@ -281,7 +297,8 @@ fun BookmarksScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding)
+                    .windowInsetsPadding(WindowInsets.navigationBars),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
@@ -332,14 +349,18 @@ fun BookmarksScreen(
                         },
                         onMove = { movingBookmark = bookmark },
                         onDelete = { viewModel.deleteBookmark(bookmark.id) },
-                        dragHandleModifier = Modifier.pointerInput(state.canReorder, localBookmarks.size) {
+                        dragHandleModifier = Modifier.pointerInput(state.canReorder, bookmark.id) {
                             if (!state.canReorder) return@pointerInput
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
-                                    draggingIndex = index
-                                    dragOffsetY = 0f
+                                    val startIdx = localBookmarks.indexOfFirst { it.id == bookmark.id }
+                                    if (startIdx != -1) {
+                                        draggingIndex = startIdx
+                                        dragOffsetY = 0f
+                                    }
                                 },
                                 onDrag = { change, dragAmount ->
+                                    if (draggingIndex == -1) return@detectDragGesturesAfterLongPress
                                     change.consume()
                                     dragOffsetY += dragAmount.y
                                     val deltaIndex = (dragOffsetY / itemHeightPx).toInt()
@@ -401,6 +422,21 @@ fun BookmarksScreen(
                             }
                         }
                     }
+                } else {
+                    viewModel.saveNewBookmark(title, url, folderId, isPinned) { res ->
+                        when (res) {
+                            is SaveBookmarkResult.Saved, is SaveBookmarkResult.Updated -> {
+                                editingRequest = null
+                                editorError = null
+                            }
+                            is SaveBookmarkResult.DuplicateExists -> {
+                                editorError = "A bookmark already exists for this URL"
+                            }
+                            is SaveBookmarkResult.InvalidUrl -> {
+                                editorError = res.message
+                            }
+                        }
+                    }
                 }
             },
             onDelete = if (existing != null) {
@@ -445,6 +481,7 @@ fun BookmarksScreen(
     deletingFolder?.let { folder ->
         AlertDialog(
             onDismissRequest = { deletingFolder = null },
+            shape = RoundedCornerShape(24.dp),
             title = { Text(stringResource(R.string.folder_delete_title)) },
             text = { Text(stringResource(R.string.folder_delete_body)) },
             dismissButton = {
@@ -515,15 +552,11 @@ private fun FolderRow(
     var menuExpanded by remember { mutableStateOf(false) }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        ),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onOpen)
             .testTag("folder_row_${folder.id}"),
     ) {
@@ -612,23 +645,23 @@ private fun BookmarkRow(
     var menuExpanded by remember { mutableStateOf(false) }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(18.dp),
         color = if (isDragging) {
             MaterialTheme.colorScheme.surfaceContainerHigh
         } else {
-            MaterialTheme.colorScheme.surface
+            MaterialTheme.colorScheme.surfaceContainerLow
         },
-        border = androidx.compose.foundation.BorderStroke(
-            width = if (isDragging) 1.5.dp else 1.dp,
-            color = if (isDragging) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
+        border = if (isDragging) {
+            androidx.compose.foundation.BorderStroke(
+                width = 1.5.dp,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        } else {
+            null
+        },
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .testTag("bookmark_row_${bookmark.id}"),
     ) {
@@ -815,6 +848,7 @@ private fun FolderNameDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
         title = { Text(title) },
         text = {
             OutlinedTextField(

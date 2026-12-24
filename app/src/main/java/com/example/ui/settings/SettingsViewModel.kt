@@ -4,29 +4,30 @@ import android.app.Application
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.core.model.AppThemeMode
+import com.example.core.model.BrowserIdentitySelection
+import com.example.core.model.SearchEngine
 import com.example.core.model.SiteMode
-import com.example.core.url.UrlResolver
 import com.example.data.bookmarks.StoredSiteRepository
 import com.example.data.db.OpenBrowserDatabase
 import com.example.data.preferences.DataStoreSitePreferencesRepository
 import com.example.data.preferences.SitePreferencesRepository
-import com.example.engine.webview.StoredSiteInfo
-import com.example.engine.webview.WebStorageSessionManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @Immutable
 data class SettingsUiState(
-    val keepMeLoggedIn: Boolean = true,
-    val clearDataOnExit: Boolean = false,
+    val desktopShellEnabled: Boolean = true,
     val defaultDesktopMode: Boolean = true,
-    val storedSites: List<StoredSiteInfo> = emptyList(),
-    val isLoadingSites: Boolean = false,
-    val isViewingSites: Boolean = false,
+    val defaultIdentity: BrowserIdentitySelection = BrowserIdentitySelection(),
+    val searchEngine: SearchEngine = SearchEngine.DUCKDUCKGO,
+    val appThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val pageTextZoomPercent: Int = 100,
+    val pullToRefreshEnabled: Boolean = true,
+    val keepMeLoggedIn: Boolean = true,
     val snackbarMessage: String? = null,
 )
 
@@ -52,28 +53,43 @@ class SettingsViewModel(
             preferencesRepository.preferences.collect { prefs ->
                 _uiState.update { state ->
                     state.copy(
-                        keepMeLoggedIn = prefs.keepMeLoggedIn,
-                        clearDataOnExit = prefs.clearDataOnExit,
+                        desktopShellEnabled = prefs.desktopShellEnabled,
                         defaultDesktopMode = prefs.defaultSiteMode == SiteMode.DESKTOP,
+                        defaultIdentity = prefs.defaultIdentitySelection,
+                        searchEngine = prefs.searchEngine,
+                        appThemeMode = prefs.appThemeMode,
+                        pageTextZoomPercent = prefs.pageTextZoomPercent,
+                        pullToRefreshEnabled = prefs.pullToRefreshEnabled,
+                        keepMeLoggedIn = prefs.keepMeLoggedIn,
                     )
                 }
             }
         }
     }
 
-    fun setKeepMeLoggedIn(enabled: Boolean) {
+    fun setDesktopShellEnabled(enabled: Boolean) {
         viewModelScope.launch {
-            preferencesRepository.setKeepMeLoggedIn(enabled)
-            if (enabled) {
-                WebStorageSessionManager.ensurePersistentCookiesEnabled()
-                WebStorageSessionManager.flushCookies()
+            preferencesRepository.setDesktopShellEnabled(enabled)
+            _uiState.update {
+                it.copy(
+                    snackbarMessage = if (enabled) {
+                        "Window Simulator layout enabled"
+                    } else {
+                        "Switched to Phone layout"
+                    }
+                )
             }
         }
     }
 
-    fun setClearDataOnExit(enabled: Boolean) {
+    fun setDefaultIdentity(selection: BrowserIdentitySelection) {
         viewModelScope.launch {
-            preferencesRepository.setClearDataOnExit(enabled)
+            preferencesRepository.setDefaultIdentity(selection)
+            _uiState.update {
+                it.copy(
+                    snackbarMessage = "Default browser identity set to ${selection.displayLabel}"
+                )
+            }
         }
     }
 
@@ -82,88 +98,87 @@ class SettingsViewModel(
             preferencesRepository.setDefaultSiteMode(
                 if (enabled) SiteMode.DESKTOP else SiteMode.MOBILE
             )
-        }
-    }
-
-    fun openStoredSitesView() {
-        _uiState.update { it.copy(isViewingSites = true) }
-        refreshStoredSites()
-    }
-
-    fun closeStoredSitesView() {
-        _uiState.update { it.copy(isViewingSites = false) }
-    }
-
-    fun refreshStoredSites() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingSites = true) }
-            val visitedSites = storedSiteRepository.allSites.first().associateBy { it.origin.trimEnd('/') }
-            val webStorageMap = WebStorageSessionManager.getWebStorageUsageByOrigin()
-
-            val allOrigins = buildSet {
-                addAll(visitedSites.keys)
-                addAll(webStorageMap.keys)
-            }
-
-            val merged = allOrigins.mapNotNull { origin ->
-                val host = visitedSites[origin]?.host ?: UrlResolver.extractHost(origin) ?: return@mapNotNull null
-                val usage = webStorageMap[origin] ?: 0L
-                val hasCookies = WebStorageSessionManager.hasCookies(origin)
-                if (usage == 0L && !hasCookies && !visitedSites.containsKey(origin)) {
-                    return@mapNotNull null
-                }
-                StoredSiteInfo(
-                    origin = origin,
-                    host = host,
-                    storageUsageBytes = usage,
-                    hasCookies = hasCookies,
-                    lastVisitedAt = visitedSites[origin]?.lastVisitedAt ?: 0L,
-                )
-            }
-                .filter { it.hasCookies || it.storageUsageBytes > 0L }
-                .sortedWith(
-                    compareByDescending<StoredSiteInfo> { it.hasCookies }
-                        .thenByDescending { it.storageUsageBytes }
-                        .thenByDescending { it.lastVisitedAt }
-                )
-
-            _uiState.update { it.copy(storedSites = merged, isLoadingSites = false) }
-        }
-    }
-
-    fun clearDataForSite(site: StoredSiteInfo) {
-        viewModelScope.launch {
-            WebStorageSessionManager.clearDataForOrigin(site.origin)
-            storedSiteRepository.removeOrigin(site.origin)
-            refreshStoredSites()
-            _uiState.update {
-                it.copy(snackbarMessage = "Cleared data for ${site.host}")
-            }
-        }
-    }
-
-    fun clearAllCookies() {
-        WebStorageSessionManager.clearAllCookies {
-            viewModelScope.launch {
-                _uiState.update {
-                    it.copy(snackbarMessage = "All cookies cleared")
-                }
-                if (_uiState.value.isViewingSites) {
-                    refreshStoredSites()
-                }
-            }
-        }
-    }
-
-    fun clearAllWebsiteData(onClearEngineCache: () -> Unit) {
-        viewModelScope.launch {
-            onClearEngineCache()
-            storedSiteRepository.clearAll()
             _uiState.update {
                 it.copy(
-                    storedSites = emptyList(),
-                    snackbarMessage = "Browsing data cleared",
+                    snackbarMessage = if (enabled) {
+                        "Default mode set to Desktop"
+                    } else {
+                        "Default mode set to Mobile"
+                    }
                 )
+            }
+        }
+    }
+
+    fun setSearchEngine(engine: SearchEngine) {
+        viewModelScope.launch {
+            preferencesRepository.setSearchEngine(engine)
+            _uiState.update {
+                it.copy(snackbarMessage = "Search engine set to ${engine.displayName}")
+            }
+        }
+    }
+
+    fun setAppThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch {
+            preferencesRepository.setAppThemeMode(mode)
+            _uiState.update {
+                it.copy(snackbarMessage = "Appearance set to ${mode.displayName}")
+            }
+        }
+    }
+
+    fun setPageTextZoomPercent(percent: Int) {
+        viewModelScope.launch {
+            preferencesRepository.setPageTextZoomPercent(percent)
+            _uiState.update {
+                it.copy(snackbarMessage = "Page text size set to $percent%")
+            }
+        }
+    }
+
+    fun setPullToRefreshEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setPullToRefreshEnabled(enabled)
+        }
+    }
+
+    fun setKeepMeLoggedIn(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setKeepMeLoggedIn(enabled)
+            if (enabled) {
+                preferencesRepository.setPendingExitClear(false)
+                com.example.engine.webview.WebStorageSessionManager.ensurePersistentCookiesEnabled()
+                com.example.engine.webview.WebStorageSessionManager.flushCookies()
+            } else {
+                _uiState.update {
+                    it.copy(snackbarMessage = "Cookies will be cleared when exiting Open browser")
+                }
+            }
+        }
+    }
+
+    fun clearCookiesAndWebsiteData(onClearCookiesAndSiteData: (onComplete: () -> Unit) -> Unit) {
+        onClearCookiesAndSiteData {
+            viewModelScope.launch {
+                storedSiteRepository.clearAll()
+                _uiState.update {
+                    it.copy(snackbarMessage = "Cookies and website data cleared")
+                }
+            }
+        }
+    }
+
+    fun clearAllBrowsingData(
+        resetOverrides: Boolean,
+        onClearAllEngineData: (resetOverrides: Boolean, onComplete: () -> Unit) -> Unit,
+    ) {
+        onClearAllEngineData(resetOverrides) {
+            viewModelScope.launch {
+                storedSiteRepository.clearAll()
+                _uiState.update {
+                    it.copy(snackbarMessage = "Browsing data cleared")
+                }
             }
         }
     }

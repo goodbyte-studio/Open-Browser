@@ -25,7 +25,7 @@ class BookmarkRepository(
     val allFolders: Flow<List<BookmarkFolderEntity>> = folderDao.observeAll()
 
     fun observeStartPageShortcuts(limit: Int = 8): Flow<List<BookmarkEntity>> =
-        bookmarkDao.observeStartPageShortcuts(limit)
+        bookmarkDao.observeStartPagePinned(limit)
 
     fun observeByUrl(rawUrl: String): Flow<BookmarkEntity?> =
         bookmarkDao.observeByUrl(UrlResolver.normalizeBookmarkUrl(rawUrl))
@@ -50,6 +50,7 @@ class BookmarkRepository(
         }
         val now = System.currentTimeMillis()
         val position = bookmarkDao.nextPositionInFolder(folderId)
+        val pinnedPosition = if (isPinned) bookmarkDao.nextPinnedPosition() else 0
         val cleanTitle = title.trim().ifBlank { UrlResolver.formatDisplayHost(normalizedUrl) }
         val id = bookmarkDao.insert(
             BookmarkEntity(
@@ -60,6 +61,7 @@ class BookmarkRepository(
                 createdAt = now,
                 updatedAt = now,
                 position = position,
+                pinnedPosition = pinnedPosition,
                 isPinned = isPinned,
             )
         )
@@ -83,12 +85,18 @@ class BookmarkRepository(
             return SaveBookmarkResult.DuplicateExists(conflict)
         }
         val cleanTitle = title.trim().ifBlank { UrlResolver.formatDisplayHost(normalizedUrl) }
+        val pinnedPosition = when {
+            isPinned && !existing.isPinned -> bookmarkDao.nextPinnedPosition()
+            isPinned -> existing.pinnedPosition
+            else -> 0
+        }
         val updated = existing.copy(
             title = cleanTitle,
             url = normalizedUrl,
             folderId = folderId,
             favicon = favicon ?: existing.favicon,
             updatedAt = System.currentTimeMillis(),
+            pinnedPosition = pinnedPosition,
             isPinned = isPinned,
         )
         bookmarkDao.update(updated)
@@ -96,9 +104,12 @@ class BookmarkRepository(
     }
 
     suspend fun togglePinned(bookmark: BookmarkEntity) {
-        bookmarkDao.setPinned(
+        val nowPinned = !bookmark.isPinned
+        val nextPos = if (nowPinned) bookmarkDao.nextPinnedPosition() else 0
+        bookmarkDao.setPinnedWithPosition(
             id = bookmark.id,
-            isPinned = !bookmark.isPinned,
+            isPinned = nowPinned,
+            pinnedPosition = nextPos,
             updatedAt = System.currentTimeMillis(),
         )
     }
@@ -121,6 +132,10 @@ class BookmarkRepository(
         bookmarkDao.reorderBookmarks(orderedIds)
     }
 
+    suspend fun reorderPinnedBookmarks(orderedIds: List<Long>) {
+        bookmarkDao.reorderPinnedBookmarks(orderedIds)
+    }
+
     suspend fun recordVisit(rawUrl: String) {
         val normalized = UrlResolver.normalizeBookmarkUrl(rawUrl)
         if (normalized.isNotBlank()) {
@@ -138,13 +153,15 @@ class BookmarkRepository(
     suspend fun createFolder(name: String, parentFolderId: Long?): Long? {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return null
+        val now = System.currentTimeMillis()
         val position = folderDao.nextPosition(parentFolderId)
         return folderDao.insert(
             BookmarkFolderEntity(
                 name = trimmed,
                 parentFolderId = parentFolderId,
                 position = position,
-                createdAt = System.currentTimeMillis(),
+                createdAt = now,
+                updatedAt = now,
             )
         )
     }
@@ -152,7 +169,7 @@ class BookmarkRepository(
     suspend fun renameFolder(folderId: Long, newName: String) {
         val trimmed = newName.trim()
         if (trimmed.isEmpty()) return
-        folderDao.rename(folderId, trimmed)
+        folderDao.rename(folderId, trimmed, System.currentTimeMillis())
     }
 
     suspend fun deleteFolder(folderId: Long) {

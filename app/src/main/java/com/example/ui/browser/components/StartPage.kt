@@ -1,11 +1,18 @@
 package com.example.ui.browser.components
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,89 +26,79 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DesktopWindows
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.core.model.BrowserIdentitySelection
 import com.example.core.model.DefaultQuickLinks
-import com.example.core.model.QuickLink
-import com.example.core.url.UrlResolver
-import com.example.data.db.BookmarkEntity
+import com.example.core.model.SearchEngine
 import com.example.ui.bookmarks.components.FaviconBadge
-import com.example.ui.theme.LocalBrowserStatusColors
+import com.example.ui.browser.StartPageShortcut
+import com.example.ui.theme.OpenBrowserMotion
+import com.example.ui.theme.pressScale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StartPage(
-    isDesktopMode: Boolean,
-    startPageBookmarks: List<BookmarkEntity>,
+    activeIdentity: BrowserIdentitySelection,
+    isDesktopShellEnabled: Boolean,
+    searchEngine: SearchEngine,
+    shortcuts: List<StartPageShortcut>,
     onSearchTap: () -> Unit,
     onQuickLinkClick: (String) -> Unit,
     onOpenBookmarks: () -> Unit,
-    onToggleDesktopMode: () -> Unit,
+    onOpenIdentitySheet: () -> Unit,
+    onToggleWorkspaceShell: () -> Unit,
     onOpenEngineInfo: () -> Unit,
+    onOpenShield: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val bgColor = MaterialTheme.colorScheme.background
-    val glowPrimary = MaterialTheme.colorScheme.primary.copy(alpha = 0.09f)
-    val statusColors = LocalBrowserStatusColors.current
-
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(bgColor)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(glowPrimary, bgColor.copy(alpha = 0f)),
-                        center = Offset(size.width * 0.5f, size.height * 0.14f),
-                        radius = size.maxDimension * 0.55f,
-                    ),
-                    radius = size.maxDimension * 0.55f,
-                    center = Offset(size.width * 0.5f, size.height * 0.14f),
-                )
-            }
+            .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.navigationBars),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 640.dp)
+                .widthIn(max = 560.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 28.dp),
+                .padding(horizontal = 24.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(34.dp))
 
-            // Minimal brand emblem
+            // Minimal brand emblem & wordmark (Open browser identity only)
             Box(
                 modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer)
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                        shape = RoundedCornerShape(16.dp),
-                    ),
+                    .size(62.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -112,53 +109,208 @@ fun StartPage(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.app_tagline),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            val isDesktopIdentity = activeIdentity.effectiveDesktopLayout
+            val chipBg by animateColorAsState(
+                targetValue = if (isDesktopIdentity) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                animationSpec = OpenBrowserMotion.colorSpring(),
+                label = "start_mode_chip_bg",
             )
+            val chipContent by animateColorAsState(
+                targetValue = if (isDesktopIdentity) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                animationSpec = OpenBrowserMotion.colorSpring(),
+                label = "start_mode_chip_content",
+            )
+            val chipInteraction = remember { MutableInteractionSource() }
+            val workspaceInteraction = remember { MutableInteractionSource() }
+            val shieldInteraction = remember { MutableInteractionSource() }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = chipBg,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .pressScale(chipInteraction, pressedScale = 0.96f)
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable(
+                            interactionSource = chipInteraction,
+                            indication = androidx.compose.material3.ripple(),
+                            onClick = onOpenIdentitySheet,
+                        )
+                        .testTag("start_page_desktop_status_card"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Crossfade(
+                            targetState = isDesktopIdentity,
+                            animationSpec = tween(OpenBrowserMotion.QuickDurationMs),
+                            label = "start_mode_icon",
+                        ) { desktop ->
+                            Icon(
+                                imageVector = if (desktop) {
+                                    Icons.Rounded.DesktopWindows
+                                } else {
+                                    Icons.Rounded.Smartphone
+                                },
+                                contentDescription = null,
+                                tint = chipContent,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = activeIdentity.displayLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = chipContent,
+                        )
+                    }
+                }
 
-            Spacer(modifier = Modifier.height(22.dp))
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = if (isDesktopShellEnabled) {
+                        MaterialTheme.colorScheme.tertiaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .pressScale(workspaceInteraction, pressedScale = 0.96f)
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable(
+                            interactionSource = workspaceInteraction,
+                            indication = androidx.compose.material3.ripple(),
+                            onClick = onToggleWorkspaceShell,
+                        )
+                        .testTag("start_page_workspace_chip"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = if (isDesktopShellEnabled) {
+                                Icons.Rounded.DesktopWindows
+                            } else {
+                                Icons.Rounded.Smartphone
+                            },
+                            contentDescription = null,
+                            tint = if (isDesktopShellEnabled) {
+                                MaterialTheme.colorScheme.onTertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(
+                                if (isDesktopShellEnabled) R.string.menu_workspace_to_desktop
+                                else R.string.menu_workspace_to_phone
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isDesktopShellEnabled) {
+                                MaterialTheme.colorScheme.onTertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                }
 
-            // Quick search trigger matching desktop omnibox feel
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .pressScale(shieldInteraction, pressedScale = 0.96f)
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable(
+                            interactionSource = shieldInteraction,
+                            indication = androidx.compose.material3.ripple(),
+                            onClick = onOpenShield,
+                        )
+                        .testTag("start_page_shield_chip"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shield,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.start_page_shield_action),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            // Centered Chrome-style tonal pill search/URL bar
+            val searchInteraction = remember { MutableInteractionSource() }
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onSearchTap)
+                    .height(56.dp)
+                    .pressScale(searchInteraction, pressedScale = 0.985f)
+                    .clip(RoundedCornerShape(28.dp))
+                    .clickable(
+                        interactionSource = searchInteraction,
+                        indication = androidx.compose.material3.ripple(),
+                        onClick = onSearchTap,
+                    )
                     .testTag("start_page_search_card"),
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(12.dp),
-                tonalElevation = 1.dp,
-                border = androidx.compose.foundation.BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                ),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = RoundedCornerShape(28.dp),
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = 22.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(14.dp))
                     Text(
-                        text = stringResource(R.string.start_page_search_hint),
+                        text = stringResource(
+                            R.string.start_page_search_hint_dynamic,
+                            searchEngine.displayName,
+                        ),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -167,128 +319,22 @@ fun StartPage(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(30.dp))
 
-            // Live Desktop Identity status banner
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onToggleDesktopMode)
-                    .testTag("start_page_desktop_status_card"),
-                color = if (isDesktopMode) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                },
-                shape = RoundedCornerShape(12.dp),
-                border = androidx.compose.foundation.BorderStroke(
-                    width = 1.dp,
-                    color = if (isDesktopMode) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant
-                    },
-                ),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = if (isDesktopMode) {
-                            Icons.Rounded.DesktopWindows
-                        } else {
-                            Icons.Rounded.Smartphone
-                        },
-                        contentDescription = null,
-                        tint = if (isDesktopMode) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(
-                                if (isDesktopMode) R.string.badge_desktop_active
-                                else R.string.badge_mobile_active
-                            ),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = stringResource(
-                                if (isDesktopMode) R.string.badge_desktop_detail
-                                else R.string.badge_mobile_detail
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isDesktopMode) "ON" else "OFF",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (isDesktopMode) statusColors.secure else MaterialTheme.colorScheme.onSurfaceVariant,
+            // 4-column circular shortcuts: pinned bookmarks + top visited sites (fallback to defaults when brand-new)
+            val displayItems = if (shortcuts.isNotEmpty()) {
+                shortcuts
+            } else {
+                DefaultQuickLinks.take(4).map { link ->
+                    StartPageShortcut(
+                        id = "default_${link.title.lowercase().replace(' ', '_')}",
+                        title = link.title,
+                        url = link.url,
+                        favicon = null,
+                        isPinned = false,
                     )
                 }
             }
-
-            if (startPageBookmarks.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(R.string.bookmarks_pinned_section_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = stringResource(R.string.bookmarks_manage_action),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable(onClick = onOpenBookmarks)
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                            .testTag("start_page_manage_bookmarks_link"),
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                val chunkedBookmarks = startPageBookmarks.chunked(2)
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (rowItems in chunkedBookmarks) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            for (bm in rowItems) {
-                                BookmarkShortcutCard(
-                                    bookmark = bm,
-                                    onClick = { onQuickLinkClick(bm.url) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            if (rowItems.size == 1) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -296,40 +342,56 @@ fun StartPage(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = stringResource(R.string.quick_links_title),
-                    style = MaterialTheme.typography.titleSmall,
+                    text = stringResource(
+                        if (shortcuts.isNotEmpty()) R.string.start_page_top_sites_label
+                        else R.string.start_page_shortcuts_title
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    text = "Engine info",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onOpenEngineInfo)
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                        .testTag("start_page_engine_info_link"),
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = stringResource(R.string.bookmarks_manage_action),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onOpenBookmarks)
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .testTag("start_page_manage_bookmarks_link"),
+                    )
+                    Text(
+                        text = stringResource(R.string.start_page_about_action),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onOpenEngineInfo)
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .testTag("start_page_engine_info_link"),
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Responsive 2-column quick launch grid
-            val chunkedLinks = DefaultQuickLinks.chunked(2)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (rowItems in chunkedLinks) {
+            val rows = displayItems.chunked(4)
+            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                for (rowItems in rows) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        for (link in rowItems) {
-                            QuickLinkCard(
-                                link = link,
-                                onClick = { onQuickLinkClick(link.url) },
+                        for (item in rowItems) {
+                            CircularShortcutTile(
+                                shortcut = item,
+                                onClick = { onQuickLinkClick(item.url) },
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        if (rowItems.size == 1) {
+                        repeat(4 - rowItems.size) {
                             Spacer(modifier = Modifier.weight(1f))
                         }
                     }
@@ -342,110 +404,71 @@ fun StartPage(
 }
 
 @Composable
-private fun BookmarkShortcutCard(
-    bookmark: BookmarkEntity,
+private fun CircularShortcutTile(
+    shortcut: StartPageShortcut,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    val interactionSource = remember { MutableInteractionSource() }
+    Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .testTag("start_page_bookmark_${bookmark.id}"),
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(12.dp),
-        border = androidx.compose.foundation.BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        ),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FaviconBadge(
-                faviconBytes = bookmark.favicon,
-                title = bookmark.title,
-                url = bookmark.url,
-                size = 36.dp,
+            .pressScale(interactionSource, pressedScale = 0.94f)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick,
             )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = bookmark.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = UrlResolver.formatDisplayHost(bookmark.url).ifBlank { bookmark.url },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuickLinkCard(
-    link: QuickLink,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .testTag("quick_link_${link.title.lowercase().replace(' ', '_')}"),
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(12.dp),
-        border = androidx.compose.foundation.BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        ),
+            .padding(vertical = 8.dp, horizontal = 4.dp)
+            .testTag("start_page_shortcut_${shortcut.id}"),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Box(contentAlignment = Alignment.BottomEnd) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainer),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = link.monogram,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                FaviconBadge(
+                    faviconBytes = shortcut.favicon,
+                    title = shortcut.title,
+                    url = shortcut.url,
+                    size = 34.dp,
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = link.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = link.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            if (shortcut.isPinned) {
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .border(
+                            width = 1.5.dp,
+                            color = MaterialTheme.colorScheme.background,
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PushPin,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(10.dp),
+                    )
+                }
             }
         }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = shortcut.title,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
