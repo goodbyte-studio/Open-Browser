@@ -183,8 +183,8 @@ fun BrowserTopToolbar(
                         }
                     }
 
-                    // Single Chrome-style top bar: Home button hidden only while actively typing on narrow phones
-                    if (isExpanded || !state.isEditingOmnibox) {
+                    // On phones the URL gets priority; navigation is in the row below.
+                    if (isExpanded) {
                         NavButton(
                             onClick = onHome,
                             enabled = true,
@@ -197,7 +197,7 @@ fun BrowserTopToolbar(
                                 modifier = Modifier.size(21.dp),
                             )
                         }
-                    } else {
+                    } else if (state.isEditingOmnibox) {
                         NavButton(
                             onClick = onOmniboxCancel,
                             enabled = true,
@@ -234,7 +234,7 @@ fun BrowserTopToolbar(
                         )
                     }
 
-                    if (isExpanded || !state.isEditingOmnibox) {
+                    if (isExpanded) {
                         NavButton(
                             onClick = onReloadOrStop,
                             enabled = !state.isHomeVisible,
@@ -261,6 +261,9 @@ fun BrowserTopToolbar(
                             onClick = onToggleWorkspaceShell,
                         )
 
+                    }
+
+                    if (isExpanded || !state.isEditingOmnibox) {
                         TabCountButton(
                             count = state.tabCount,
                             onClick = onOpenTabs,
@@ -271,6 +274,42 @@ fun BrowserTopToolbar(
                             onOpen = onOpenMenu,
                             onDismiss = onDismissMenu,
                             content = overflowMenuContent,
+                        )
+                    }
+                }
+                if (!isExpanded && !state.isEditingOmnibox) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        NavButton(onBack, state.canGoBack, stringResource(R.string.nav_back_cd), "nav_back_button") {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, modifier = Modifier.size(20.dp))
+                        }
+                        NavButton(onForward, state.canGoForward, stringResource(R.string.nav_forward_cd), "nav_forward_button") {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp))
+                        }
+                        NavButton(onHome, true, stringResource(R.string.nav_home_cd), "nav_home_button") {
+                            Icon(Icons.Outlined.Home, contentDescription = null, modifier = Modifier.size(21.dp))
+                        }
+                        NavButton(
+                            onReloadOrStop, !state.isHomeVisible,
+                            stringResource(if (state.isLoading) R.string.nav_stop_cd else R.string.nav_reload_cd),
+                            "nav_reload_button",
+                        ) {
+                            Icon(if (state.isLoading) Icons.Rounded.Close else Icons.Rounded.Refresh,
+                                contentDescription = null, modifier = Modifier.size(20.dp))
+                        }
+                        BookmarkStarButton(
+                            isBookmarked = state.isCurrentPageBookmarked,
+                            enabled = !state.isHomeVisible,
+                            onClick = onBookmarkClick,
+                        )
+                        WorkspaceShellToggleButton(
+                            isDesktopShellEnabled = state.isDesktopShellEnabled,
+                            onClick = onToggleWorkspaceShell,
                         )
                     }
                 }
