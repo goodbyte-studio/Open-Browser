@@ -1,0 +1,46 @@
+name: Publish tested Android preview
+on:
+  push:
+    branches: [release/android-preview-1-0]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TESTED_SHA: 641abcf4c2aa8daa140ab6e856fd2a62759dd9a4
+      TEST_RUN: '51661115515'
+      ARTIFACT_ID: '17799277825'
+      ARTIFACT_SHA256: 7cea7af879a983979dd0f8227c25d9e6419266dc8dbecf8f8d4dcdf5bac07d0a
+    steps:
+      - name: Confirm exact successful run and retrieve verified artifact
+        run: |
+          set -euo pipefail
+          test "$(gh run view "$TEST_RUN" -R "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion)" = success
+          test "$(gh run view "$TEST_RUN" -R "$GITHUB_REPOSITORY" --json headSha --jq .headSha)" = "$TESTED_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          echo "$ARTIFACT_SHA256  artifact.zip" | sha256sum -c -
+          unzip -q artifact.zip -d evidence-bundle
+          cd evidence-bundle
+          sha256sum -c evidence/SHA256SUMS
+          grep -F "package: name='com.aistudio.openbrowser.kvrpzm.preview'" evidence/manifest.txt
+          unzip -tq evidence/source.zip
+          mkdir -p ../release-assets
+          cp app/build/outputs/apk/preview/app-preview.apk ../release-assets/open-browser-preview.apk
+          cp evidence/source.zip ../release-assets/open-browser-source.zip
+          cd ../release-assets
+          sha256sum open-browser-preview.apk open-browser-source.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Publish exact test-preview release
+        run: |
+          set -euo pipefail
+          gh release create v1.0-preview.1 -R "$GITHUB_REPOSITORY" \
+            --target "$TESTED_SHA" --prerelease --title "Open Browser 1.0 — Android UI preview" \
+            --notes "Test preview of the reviewed browser UI. The APK is debug-signed and uses the separate application ID com.aistudio.openbrowser.kvrpzm.preview, so it installs beside the existing app rather than upgrading it. Native unit tests, Android instrumentation-test compilation, APK assembly and signature/package verification passed in Actions run 51661115515. Physical-device/emulator interaction tests and production signing remain unverified. This release preserves existing browser engine and security settings. CI signing keys are ephemeral; preview updates may require reinstalling the preview app. Download the APK and source archive below; SHA256SUMS.txt identifies the exact files." \
+            release-assets/open-browser-preview.apk \
+            release-assets/open-browser-source.zip \
+            release-assets/SHA256SUMS.txt
+          gh release view v1.0-preview.1 -R "$GITHUB_REPOSITORY" --json url,isPrerelease,tagName,assets
