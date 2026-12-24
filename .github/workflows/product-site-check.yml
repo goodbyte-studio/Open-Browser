@@ -1,0 +1,30 @@
+name: Product website validation
+on:
+  push:
+    branches: [review/product-website, main]
+    paths: ['docs/**', 'tools/check-product-site*.py', '.github/workflows/product-site-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate website source
+        run: python3 tools/check-product-site.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check responsive layouts in Chrome
+        run: |
+          google-chrome --version
+          python -m pip install --disable-pip-version-check playwright==1.58.0
+          python tools/check-product-site-browser.py
+      - name: Package static website
+        run: cd docs && zip -qr ../site-evidence/site-source.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: product-site-evidence
+          path: site-evidence/
