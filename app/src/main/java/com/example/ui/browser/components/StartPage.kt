@@ -252,9 +252,9 @@ fun StartPage(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                StartLibraryTile(Icons.Rounded.Bookmarks, "Bookmarks", onOpenBookmarks, Modifier.weight(1f))
-                StartLibraryTile(Icons.Rounded.History, "History", onOpenHistory, Modifier.weight(1f))
-                StartLibraryTile(Icons.Rounded.Download, "Downloads", onOpenDownloads, Modifier.weight(1f))
+                StartLibraryTile(Icons.Rounded.Bookmarks, stringResource(R.string.menu_bookmarks), onOpenBookmarks, Modifier.weight(1f))
+                StartLibraryTile(Icons.Rounded.History, stringResource(R.string.menu_history), onOpenHistory, Modifier.weight(1f))
+                StartLibraryTile(Icons.Rounded.Download, stringResource(R.string.menu_downloads), onOpenDownloads, Modifier.weight(1f))
             }
             Spacer(modifier = Modifier.height(22.dp))
 
