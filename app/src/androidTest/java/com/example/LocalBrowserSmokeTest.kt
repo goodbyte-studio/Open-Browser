@@ -28,10 +28,16 @@ import kotlin.concurrent.thread
 class LocalBrowserSmokeTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
-    private fun visit(url: String) {
-        ui.onNodeWithTag("omnibox_container").performClick()
-        ui.onNodeWithTag("omnibox_input").performTextReplacement(url)
-        ui.onNodeWithTag("omnibox_input").performImeAction()
+    private fun visit(url: String, startCard: String) {
+        // The home card is an explicit search action. On a compact window the
+        // clickable omnibox parent can merge descendant semantics, so use the
+        // unmerged field node once the editing transition has finished.
+        ui.onNodeWithTag(startCard).assertIsDisplayed().performClick()
+        ui.waitUntil(10_000) {
+            ui.onAllNodesWithTag("omnibox_input", useUnmergedTree = true).fetchSemanticsNodes().size == 1
+        }
+        ui.onNodeWithTag("omnibox_input", useUnmergedTree = true).assertIsDisplayed().performTextReplacement(url)
+        ui.onNodeWithTag("omnibox_input", useUnmergedTree = true).performImeAction()
         ui.waitForIdle()
     }
 
@@ -97,7 +103,7 @@ class LocalBrowserSmokeTest {
                 val privateUrl = "$base/private"
                 ui.onNodeWithTag("start_page_search_card").assertIsDisplayed()
                 ui.onNodeWithTag("desktop_window_header").assertIsDisplayed()
-                visit(first)
+                visit(first, "start_page_search_card")
                 val regular = page(first)
                 assertEquals("\"Local browser fixture\"", js(regular, "document.querySelector('#headline').textContent"))
                 assertEquals("900", js(regular, "document.querySelector('main').offsetWidth"))
@@ -116,7 +122,7 @@ class LocalBrowserSmokeTest {
                 page(second)
                 ui.onNodeWithTag("toolbar_bookmark_button").performClick()
                 ui.onNodeWithTag("bookmark_editor_sheet").assertIsDisplayed()
-                ui.onNodeWithTag("bookmark_name_input").performTextReplacement("Local synthetic bookmark")
+                ui.onNodeWithTag("bookmark_name_input", useUnmergedTree = true).performTextReplacement("Local synthetic bookmark")
                 ui.onNodeWithTag("bookmark_save_button").performClick()
                 ui.waitUntil(10_000) {
                     runBlocking { db.bookmarkDao().findByUrl(UrlResolver.normalizeBookmarkUrl(second))?.title == "Local synthetic bookmark" }
@@ -129,7 +135,7 @@ class LocalBrowserSmokeTest {
                 ui.onNodeWithTag("browser_menu_button").performClick()
                 ui.onNodeWithTag("menu_new_incognito_tab_item").performClick()
                 ui.onNodeWithTag("incognito_start_page").assertIsDisplayed()
-                visit(privateUrl)
+                visit(privateUrl, "incognito_search_card")
                 val privateView = page(privateUrl)
                 if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
                     assertEquals("null", js(privateView, "localStorage.getItem('fixtureSession')"))
@@ -142,7 +148,12 @@ class LocalBrowserSmokeTest {
                 assertNull(runBlocking { db.historyDao().getLatestForUrl(privateUrl) })
                 assertTrue(runBlocking { db.browserTabDao().getAll().none { it.url == privateUrl } })
                 assertTrue(runBlocking { db.historyDao().getLatestForUrl(first) != null })
-                assertEquals("\"regular\"", js(regular, "localStorage.getItem('fixtureSession')"))
+                val regularId = runBlocking { db.browserTabDao().getAll().first { it.url == second }.id }
+                ui.onNodeWithTag("toolbar_tabs_button").performClick()
+                ui.onNodeWithTag("tabs_segment_regular").performClick()
+                ui.onNodeWithTag("tab_card_$regularId").performClick()
+                val reopened = page(second)
+                assertEquals("\"regular\"", js(reopened, "localStorage.getItem('fixtureSession')"))
                 println("Local browser smoke: navigation, wide layout, bookmark persistence, tabs and private history passed")
             } finally {
                 server.close()
