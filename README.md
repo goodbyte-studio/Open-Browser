@@ -10,16 +10,16 @@ Open browser provides a familiar, clean interface inspired by modern mobile brow
 
 ## Key Capabilities
 
-- **Chrome-Inspired Top Bar, Omnibox & Live Suggestions**
-  - Single compact top bar on phones: **Home**, rounded **pill address/search bar** (HTTPS/HTTP/error/Incognito indicator, live `2.dp` loading progress bar, and **Copy URL**, **Share**, and **Clear** actions while editing), **Refresh/Stop**, **Tab counter badge**, and **Three-dot menu**.
-  - Tablet/expanded screens add **Back**, **Forward**, **Bookmark star**, and **Desktop mode toggle** directly inline.
+- **Adaptive toolbar, omnibox & live suggestions**
+  - On compact phones, the address/search bar, tab count and menu are on the first row. Back, Forward, Home, Refresh/Stop, Bookmark and the workspace-view switch appear on a second row; editing the address temporarily simplifies the toolbar.
+  - Expanded screens place navigation and workspace controls inline as space permits.
   - **Live omnibox suggestions** rank direct URLs, default search queries, matching bookmarks (prioritized ahead of history), and recent history with deduplication and a quick-fill arrow on each row.
 - **Familiar Three-Dot Menu**
   - Compact top quick-action icon row: **Back**, **Forward**, **Bookmark star**, **Share**, and **About**.
   - Menu items: **New tab**, **New Incognito tab**, **Bookmarks**, **History**, **Downloads**, **Desktop site** (checkbox toggle), **Find in page**, **Settings**, and **Clear browsing data**.
   - **Extensions** remains hidden from the main menu while keeping its database table and stored records intact.
 - **Incognito Private Browsing Tabs**
-  - Distinct charcoal-slate toolbar, omnibox badge, and privacy Start Page, separated from Regular tabs inside the Tab Switcher via a segmented toggle.
+  - Distinct violet-slate toolbar, omnibox badge, and privacy Start Page, separated from Regular tabs inside the Tab Switcher via a segmented toggle.
   - Strictly excluded from Room tab persistence, browsing history, Top Sites, stored sites, bookmark visit counts, and recently closed tabs.
   - Uses `androidx.webkit` `MULTI_PROFILE` (`ProfileStore` / `WebViewCompat.setProfile`) when supported by the device's System WebView, clearing the Incognito profile's cookies and storage when the last Incognito tab closes without disturbing regular login sessions.
 - **Clean Start Page (New Tab)**
@@ -30,7 +30,7 @@ Open browser provides a familiar, clean interface inspired by modern mobile brow
   - Responsive grid (2 columns on phones, 3–4 on tablets) with Regular/Incognito segmented switching, displaying each tab's favicon, title, close button, loading bar, and a lightweight **in-memory `RGB_565` thumbnail preview** stored in a bounded 4 MiB `TabThumbnailCache` (never written to disk; cleared on tab close, clear browsing data, or memory pressure).
   - Supports swipe-to-close, long-press actions (Duplicate, Reload, Copy URL, Close), Reopen closed tab, Close all tabs / Close all Incognito tabs with confirmation, and `+ New tab`.
 - **Desktop Mode Default & Per-Site Switching**
-  - Defaults to desktop Windows Chrome identity across User-Agent (matched to the installed System WebView version), `UserAgentMetadata` Client Hints (`Sec-CH-UA-Mobile: ?0`), document-start JS cues (`navigator.platform` / `userAgentData`), and wide desktop viewport.
+  - Defaults to a wide desktop viewport for compatible sites. It is still Android System WebView, and sites may apply their own device and organizational policies.
   - Global default changes sync and reload active non-overridden tabs automatically; per-host overrides persist in DataStore.
 - **Persistent Login Sessions**
   - Cookies, DOM storage, `localStorage`, and `IndexedDB` persist in app-private WebView storage (`android:allowBackup="false"`) across restarts when **Keep login sessions enabled** is ON (default).
@@ -45,7 +45,7 @@ Open browser provides a familiar, clean interface inspired by modern mobile brow
 - **Bug Fixes & Polish**: Fixed Find-in-Page divider overlap and soft-keyboard focus, correlated `HistoryDao.observeTopSites` metadata (`url`, `title`, and favicon fallback) to the latest visit row per domain, added destroyed-state guards across WebView callbacks (`restoreScrollY`, `onReceivedError`, `onReceivedSslError`, find-in-page, scroll/navigation getters), cleared stale scroll targets on navigation, fixed cached-reload error recovery, synced **Appearance** theme across all screens, and harmonized `16.dp` card geometry and navigation-bar insets across Bookmarks, History, Downloads, and Error Page.
 
 - **Visual Design, Typography & Motion**
-  - Chrome-inspired Material 3 tonal palette (Light `#0B57D0` blue on `#FFFFFF`/`#F0F4F9`, Dark `#A8C7FA` on `#131314`/`#1E1F20`, Incognito `#1F2020`/`#28292A`/`#343637`), keeping Room v3 and DataStore untouched.
+  - Warm paper and pine Material 3 palette (Light `#24634D` on `#F9F8F2`, Dark `#A2D9BC` on `#111B16`, Incognito violet `#D4C6FF` on `#1D1B27`), keeping Room v3 and DataStore untouched.
   - Locally bundled **Plus Jakarta Sans** (display, headings, wordmark, top bar titles) paired with **Roboto** (body, omnibox, tabs, suggestions, controls) and **JetBrains Mono** (technical version strings, coordinates, IPs, pings, and page/match counters).
   - Soft pill and tonal card hierarchy (`28.dp` pill omnibox/search bars/FAB, `24.dp` dialogs/menus/sheets, `20.dp` tab cards & Settings groups, `18.dp` borderless library rows) and centralized spring-based transitions (`OpenBrowserMotion`) across Tab Switcher, sub-screens, omnibox expansion, Find-in-Page, pull-to-refresh, bookmark bounce, and swipe snap-back.
 
@@ -85,10 +85,10 @@ Open browser provides a familiar, clean interface inspired by modern mobile brow
 ## Verification
 
 Automated checks run and passing in this workspace:
-- Android APK compilation (`compile_applet`).
+- Android preview APK compilation and signature verification in GitHub Actions; separate Android instrumentation APK also compiled.
 - Local JVM & Robolectric test suite (`./gradlew :app:testDebugUnitTest`): URL resolution for all 4 search engines, desktop identity profile generation, error-page and Incognito visit exclusion, `OmniboxSuggestionEngine` ranking/deduplication/empty-query order, Start Page shortcut deduplication, correlated `HistoryDao.observeTopSites` aggregation and favicon fallback, `DataStoreSitePreferencesRepository` defaults/persistence/zoom snapping/location presets/proxy metadata, `DocxParser` headings/bold/bullets/tables & zip-bomb cap, `DocumentViewerRequest` MIME/extension detection, strict `SOCKS5`/`HTTPS`-only `ProxyRelayService` parsing, exit-IP JSON validation & 15-country deduplication, `LocationGeocodingService` Nominatim parsing, `WebMercatorMath` round-trip accuracy, `LocationPreset` validation & hardened `GeolocationOverrideProvider` JS generation, `TabThumbnailCache` LRU eviction/clearing, Room migrations `1→2` and `2→3`, tab persistence, history deduplication, download validation, and userscript origin validation.
 
-Manual checks requiring a real Android device (no emulator/ADB available in this environment):
+Manual and native-device checks (separate from JVM tests; see the CI evidence for actual device/emulator execution):
 - Live ProxyScrape v4 `SOCKS5`/`HTTPS` relay availability, end-to-end HTTPS + exit-IP verification, and `ProxyController` WebView routing/disconnect behavior on the target network.
 - OpenStreetMap tile loading, Nominatim/Geocoder pin-code & place lookups, foreground multi-provider location capture accuracy, and live JavaScript geolocation override on HTTPS test websites inside Open browser.
 - PDF pinch-zoom/pan/page navigation via `PdfRenderer`, offline DOCX rendering on real files, and legacy `.doc` external app hand-off.
