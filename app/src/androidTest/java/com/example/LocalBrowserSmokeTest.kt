@@ -1,6 +1,9 @@
 package com.example
 
 import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.MotionEvent
+import org.json.JSONArray
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -58,8 +61,24 @@ class LocalBrowserSmokeTest {
     }
 
     private fun page(url: String): WebView {
-        ui.waitUntil(30_000) { currentWebView(url) != null }
-        return requireNotNull(currentWebView(url))
+        try {
+            ui.waitUntil(30_000) { currentWebView(url) != null }
+            return requireNotNull(currentWebView(url))
+        } catch (error: Throwable) {
+            var diagnostic = "No visible WebView"
+            ui.runOnUiThread {
+                diagnostic = webViews(ui.activity.window.decorView).filter { it.isShown }.joinToString("; ") { view ->
+                    val history = view.copyBackForwardList()
+                    val entries = (0 until minOf(history.size, 8)).map { i ->
+                        val item = history.getItemAtIndex(i)
+                        // All pages in this isolated test are local synthetic URLs.
+                        android.net.Uri.parse(item.url).path
+                    }
+                    "path=${android.net.Uri.parse(view.url.orEmpty()).path}, progress=${view.progress}, title=${view.title}, canGoBack=${view.canGoBack()}, index=${history.currentIndex}, entries=$entries"
+                }
+            }
+            throw AssertionError("Waiting for local fixture path ${android.net.Uri.parse(url).path}; $diagnostic", error)
+        }
     }
 
     private fun js(view: WebView, expression: String): String {
@@ -70,6 +89,40 @@ class LocalBrowserSmokeTest {
         }
         assertTrue("JavaScript callback missing", done.await(10, TimeUnit.SECONDS))
         return requireNotNull(answer)
+    }
+
+    /** Tap the visible fixture link, like a person, rather than invoke DOM click().
+     * Chromium may treat scripted navigations without user activation differently in its history. */
+    private fun tapFixtureLink(view: WebView) {
+        val rect = JSONArray(js(view, """
+            (() => {
+              const a = document.querySelector('a').getBoundingClientRect();
+              const v = window.visualViewport;
+              return [a.left + a.width / 2 - (v?.offsetLeft || 0),
+                      a.top + a.height / 2 - (v?.offsetTop || 0),
+                      v?.width || window.innerWidth];
+            })()
+        """.trimIndent()))
+        val screen = IntArray(2)
+        var x = 0f
+        var y = 0f
+        ui.runOnUiThread {
+            view.getLocationOnScreen(screen)
+            val cssToView = view.width / rect.getDouble(2)
+            x = (screen[0] + rect.getDouble(0) * cssToView).toFloat()
+            y = (screen[1] + rect.getDouble(1) * cssToView).toFloat()
+            assertTrue("Fixture link center outside visible WebView", x >= screen[0] && x < screen[0] + view.width &&
+                y >= screen[1] && y < screen[1] + view.height)
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val down = SystemClock.uptimeMillis()
+        MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0).also {
+            try { instrumentation.sendPointerSync(it) } finally { it.recycle() }
+        }
+        MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y, 0).also {
+            try { instrumentation.sendPointerSync(it) } finally { it.recycle() }
+        }
+        ui.waitForIdle()
     }
 
     @Test fun localNavigationBookmarksTabsAndPrivateHistory() {
@@ -114,9 +167,13 @@ class LocalBrowserSmokeTest {
                 ui.runOnUiThread { assertTrue("Wide viewport not enabled", regular.settings.useWideViewPort) }
                 js(regular, "localStorage.setItem('fixtureSession','regular'); document.cookie='fixtureSession=regular; path=/'; true")
                 assertEquals("\"regular\"", js(regular, "localStorage.getItem('fixtureSession')"))
-                js(regular, "document.querySelector('a').click()")
-                page(second)
-                ui.onNodeWithTag("nav_back_button").performClick()
+                tapFixtureLink(regular)
+                val secondView = page(second)
+                ui.runOnUiThread {
+                    val history = secondView.copyBackForwardList()
+                    assertTrue("Actual tapped navigation did not create a Back entry (size=${history.size}, index=${history.currentIndex})", secondView.canGoBack())
+                }
+                ui.onNodeWithTag("nav_back_button").assertIsEnabled().performClick()
                 page(first)
                 ui.onNodeWithTag("nav_forward_button").performClick()
                 page(second)
