@@ -125,11 +125,24 @@ class LocalBrowserSmokeTest {
         ui.waitForIdle()
     }
 
+    private fun captureFixtureScreenshot(name: String) {
+        runCatching {
+            val shot = requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+            try { File(ui.activity.filesDir, name).outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+            finally { shot.recycle() }
+        }
+    }
+
     private fun waitForDisplayedTag(tag: String) {
         try {
             ui.waitUntil(10_000) { runCatching { ui.onNodeWithTag(tag).assertIsDisplayed(); true }.getOrDefault(false) }
         } catch (error: Throwable) {
+            captureFixtureScreenshot("local-smoke-failure.png")
             val count = ui.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
+            val tags = listOf("toolbar_tabs_button", "tab_switcher_screen", "tabs_new_tab_fab", "bookmark_editor_sheet", "start_page_search_card", "incognito_start_page", "browser_menu_button")
+            println("Synthetic UI node counts: " + tags.joinToString { t ->
+                "$t=" + ui.onAllNodesWithTag(t, useUnmergedTree = true).fetchSemanticsNodes().size
+            })
             throw AssertionError("Expected visible fixture UI tag '$tag' within 10 seconds (unmerged node count=$count)", error)
         }
         ui.onNodeWithTag(tag).assertIsDisplayed()
@@ -199,7 +212,8 @@ class LocalBrowserSmokeTest {
                     ui.onAllNodesWithTag("bookmark_editor_sheet", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
                 }
                 waitForDisplayedTag("toolbar_tabs_button")
-                ui.onNodeWithTag("toolbar_tabs_button").assertIsEnabled().performClick()
+                captureFixtureScreenshot("local-smoke-before-tabs.png")
+                ui.onNodeWithTag("toolbar_tabs_button").assertIsEnabled().performTouchInput { click(center) }
                 waitForDisplayedTag("tab_switcher_screen")
                 ui.onNodeWithTag("tabs_new_tab_fab").performClick()
                 waitForDisplayedTag("start_page_search_card")
