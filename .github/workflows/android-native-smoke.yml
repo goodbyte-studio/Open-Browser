@@ -39,9 +39,13 @@ jobs:
           set -euo pipefail
           mkdir -p smoke-evidence
           sdkmanager 'emulator' 'system-images;android-30;default;x86_64'
-          echo no | avdmanager create avd --force --name local-smoke --package 'system-images;android-30;default;x86_64'
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/open-browser-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name local-smoke --package 'system-images;android-30;default;x86_64' --device pixel_2 --path "$ANDROID_AVD_HOME/local-smoke.avd" </dev/null
+          test -f "$ANDROID_AVD_HOME/local-smoke.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx local-smoke
           "$ANDROID_HOME/emulator/emulator" -avd local-smoke -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save -gpu swiftshader_indirect -memory 1536 -partition-size 768 > smoke-evidence/emulator.txt 2>&1 &
-          timeout 150 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = "1" ]; do sleep 3; done'
+          timeout 240 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = "1" ]; do sleep 3; done'
           adb shell input keyevent 82
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
