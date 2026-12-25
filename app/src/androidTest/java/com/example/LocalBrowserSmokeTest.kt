@@ -125,6 +125,16 @@ class LocalBrowserSmokeTest {
         ui.waitForIdle()
     }
 
+    private fun waitForDisplayedTag(tag: String) {
+        try {
+            ui.waitUntil(10_000) { runCatching { ui.onNodeWithTag(tag).assertIsDisplayed(); true }.getOrDefault(false) }
+        } catch (error: Throwable) {
+            val count = ui.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
+            throw AssertionError("Expected visible fixture UI tag '$tag' within 10 seconds (unmerged node count=$count)", error)
+        }
+        ui.onNodeWithTag(tag).assertIsDisplayed()
+    }
+
     @Test fun localNavigationBookmarksTabsAndPrivateHistory() {
         val db = OpenBrowserDatabase.getInstance(ui.activity)
         // Loopback only, intentionally no remote pages.
@@ -184,14 +194,21 @@ class LocalBrowserSmokeTest {
                 ui.waitUntil(10_000) {
                     runBlocking { db.bookmarkDao().findByUrl(UrlResolver.normalizeBookmarkUrl(second))?.title == "Local synthetic bookmark" }
                 }
-                ui.onNodeWithTag("toolbar_tabs_button").performClick()
-                ui.onNodeWithTag("tab_switcher_screen").assertIsDisplayed()
+                // Do not click through the outgoing bookmark sheet/scrim.
+                ui.waitUntil(10_000) {
+                    ui.onAllNodesWithTag("bookmark_editor_sheet", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+                }
+                waitForDisplayedTag("toolbar_tabs_button")
+                ui.onNodeWithTag("toolbar_tabs_button").assertIsEnabled().performClick()
+                waitForDisplayedTag("tab_switcher_screen")
                 ui.onNodeWithTag("tabs_new_tab_fab").performClick()
-                ui.onNodeWithTag("start_page_search_card").assertIsDisplayed()
+                waitForDisplayedTag("start_page_search_card")
                 ui.waitUntil(10_000) { runBlocking { db.browserTabDao().getAll().size >= 2 } }
+                waitForDisplayedTag("browser_menu_button")
                 ui.onNodeWithTag("browser_menu_button").performClick()
+                waitForDisplayedTag("menu_new_incognito_tab_item")
                 ui.onNodeWithTag("menu_new_incognito_tab_item").performClick()
-                ui.onNodeWithTag("incognito_start_page").assertIsDisplayed()
+                waitForDisplayedTag("incognito_start_page")
                 visit(privateUrl, "incognito_search_card")
                 val privateView = page(privateUrl)
                 if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
@@ -206,7 +223,9 @@ class LocalBrowserSmokeTest {
                 assertTrue(runBlocking { db.browserTabDao().getAll().none { it.url == privateUrl } })
                 assertTrue(runBlocking { db.historyDao().getLatestForUrl(first) != null })
                 val regularId = runBlocking { db.browserTabDao().getAll().first { it.url == second }.id }
+                waitForDisplayedTag("toolbar_tabs_button")
                 ui.onNodeWithTag("toolbar_tabs_button").performClick()
+                waitForDisplayedTag("tab_switcher_screen")
                 ui.onNodeWithTag("tabs_segment_regular").performClick()
                 ui.onNodeWithTag("tab_card_$regularId").performClick()
                 val reopened = page(second)
