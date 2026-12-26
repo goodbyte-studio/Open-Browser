@@ -183,6 +183,13 @@ class LocalBrowserSmokeTest {
                 // bookmark sheet opens. If this passes but the later probe fails,
                 // the distinction is part of the diagnostic evidence.
                 waitForDisplayedTag("toolbar_tabs_button")
+                // This fixture uses a compact 720px / 240dpi (480dp) viewport.
+                // The navigation row must be below the address/tab-count row,
+                // otherwise its controls can intercept real taps on tab count.
+                val tabsBounds = ui.onNodeWithTag("toolbar_tabs_button").fetchSemanticsNode().boundsInRoot
+                val backBounds = ui.onNodeWithTag("nav_back_button").fetchSemanticsNode().boundsInRoot
+                assertTrue("Compact navigation toolbar overlaps tab control: tabs=$tabsBounds, back=$backBounds",
+                    backBounds.top >= tabsBounds.bottom - 1f)
                 captureFixtureScreenshot("local-smoke-home-before-tabs.png")
                 ui.onNodeWithTag("toolbar_tabs_button").assertIsEnabled().performTouchInput { click(center) }
                 waitForDisplayedTag("tab_switcher_screen")

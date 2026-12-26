@@ -150,167 +150,170 @@ fun BrowserTopToolbar(
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val isExpanded = maxWidth >= 600.dp
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 2.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (isExpanded) {
-                        NavButton(
-                            onClick = onBack,
-                            enabled = state.canGoBack,
-                            contentDescription = stringResource(R.string.nav_back_cd),
-                            testTag = "nav_back_button",
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        NavButton(
-                            onClick = onForward,
-                            enabled = state.canGoForward,
-                            contentDescription = stringResource(R.string.nav_forward_cd),
-                            testTag = "nav_forward_button",
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-
-                    // On phones the URL gets priority; navigation is in the row below.
-                    if (isExpanded) {
-                        NavButton(
-                            onClick = onHome,
-                            enabled = true,
-                            contentDescription = stringResource(R.string.nav_home_cd),
-                            testTag = "nav_home_button",
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Home,
-                                contentDescription = null,
-                                modifier = Modifier.size(21.dp),
-                            )
-                        }
-                    } else if (state.isEditingOmnibox) {
-                        NavButton(
-                            onClick = onOmniboxCancel,
-                            enabled = true,
-                            contentDescription = stringResource(R.string.nav_back_cd),
-                            testTag = "omnibox_cancel_button",
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-
-                    OmniboxBar(
-                        state = state,
-                        onFocus = onOmniboxFocus,
-                        onTextChange = onOmniboxTextChange,
-                        onSubmit = onOmniboxSubmit,
-                        onCopyUrl = onCopyUrl,
-                        onShareUrl = onShareUrl,
-                        onOpenShield = onOpenShield,
-                        onOpenIdentitySheet = onOpenIdentitySheet,
+                // Compact navigation and address controls occupy separate rows.
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = if (state.isEditingOmnibox && !isExpanded) 4.dp else 2.dp),
-                    )
-
-                    if (isExpanded) {
-                        BookmarkStarButton(
-                            isBookmarked = state.isCurrentPageBookmarked,
-                            enabled = !state.isHomeVisible,
-                            onClick = onBookmarkClick,
-                        )
-                    }
-
-                    if (isExpanded) {
-                        NavButton(
-                            onClick = onReloadOrStop,
-                            enabled = !state.isHomeVisible,
-                            contentDescription = stringResource(
-                                if (state.isLoading) R.string.nav_stop_cd else R.string.nav_reload_cd
-                            ),
-                            testTag = "nav_reload_button",
-                        ) {
-                            Crossfade(
-                                targetState = state.isLoading,
-                                animationSpec = tween(OpenBrowserMotion.QuickDurationMs),
-                                label = "reload_stop_crossfade",
-                            ) { loading ->
+                            .fillMaxWidth()
+                            .padding(horizontal = 2.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (isExpanded) {
+                            NavButton(
+                                onClick = onBack,
+                                enabled = state.canGoBack,
+                                contentDescription = stringResource(R.string.nav_back_cd),
+                                testTag = "nav_back_button",
+                            ) {
                                 Icon(
-                                    imageVector = if (loading) Icons.Rounded.Close else Icons.Rounded.Refresh,
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            NavButton(
+                                onClick = onForward,
+                                enabled = state.canGoForward,
+                                contentDescription = stringResource(R.string.nav_forward_cd),
+                                testTag = "nav_forward_button",
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                                     contentDescription = null,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
                         }
 
-                        WorkspaceShellToggleButton(
-                            isDesktopShellEnabled = state.isDesktopShellEnabled,
-                            onClick = onToggleWorkspaceShell,
+                        // On phones the URL gets priority; navigation is in the row below.
+                        if (isExpanded) {
+                            NavButton(
+                                onClick = onHome,
+                                enabled = true,
+                                contentDescription = stringResource(R.string.nav_home_cd),
+                                testTag = "nav_home_button",
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Home,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(21.dp),
+                                )
+                            }
+                        } else if (state.isEditingOmnibox) {
+                            NavButton(
+                                onClick = onOmniboxCancel,
+                                enabled = true,
+                                contentDescription = stringResource(R.string.nav_back_cd),
+                                testTag = "omnibox_cancel_button",
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+
+                        OmniboxBar(
+                            state = state,
+                            onFocus = onOmniboxFocus,
+                            onTextChange = onOmniboxTextChange,
+                            onSubmit = onOmniboxSubmit,
+                            onCopyUrl = onCopyUrl,
+                            onShareUrl = onShareUrl,
+                            onOpenShield = onOpenShield,
+                            onOpenIdentitySheet = onOpenIdentitySheet,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = if (state.isEditingOmnibox && !isExpanded) 4.dp else 2.dp),
                         )
 
+                        if (isExpanded) {
+                            BookmarkStarButton(
+                                isBookmarked = state.isCurrentPageBookmarked,
+                                enabled = !state.isHomeVisible,
+                                onClick = onBookmarkClick,
+                            )
+                        }
+
+                        if (isExpanded) {
+                            NavButton(
+                                onClick = onReloadOrStop,
+                                enabled = !state.isHomeVisible,
+                                contentDescription = stringResource(
+                                    if (state.isLoading) R.string.nav_stop_cd else R.string.nav_reload_cd
+                                ),
+                                testTag = "nav_reload_button",
+                            ) {
+                                Crossfade(
+                                    targetState = state.isLoading,
+                                    animationSpec = tween(OpenBrowserMotion.QuickDurationMs),
+                                    label = "reload_stop_crossfade",
+                                ) { loading ->
+                                    Icon(
+                                        imageVector = if (loading) Icons.Rounded.Close else Icons.Rounded.Refresh,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+
+                            WorkspaceShellToggleButton(
+                                isDesktopShellEnabled = state.isDesktopShellEnabled,
+                                onClick = onToggleWorkspaceShell,
+                            )
+
+                        }
+
+                        if (isExpanded || !state.isEditingOmnibox) {
+                            TabCountButton(
+                                count = state.tabCount,
+                                onClick = onOpenTabs,
+                            )
+
+                            OverflowMenuAnchor(
+                                expanded = state.isMenuExpanded,
+                                onOpen = onOpenMenu,
+                                onDismiss = onDismissMenu,
+                                content = overflowMenuContent,
+                            )
+                        }
                     }
-
-                    if (isExpanded || !state.isEditingOmnibox) {
-                        TabCountButton(
-                            count = state.tabCount,
-                            onClick = onOpenTabs,
-                        )
-
-                        OverflowMenuAnchor(
-                            expanded = state.isMenuExpanded,
-                            onOpen = onOpenMenu,
-                            onDismiss = onDismissMenu,
-                            content = overflowMenuContent,
-                        )
-                    }
-                }
-                if (!isExpanded && !state.isEditingOmnibox) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        NavButton(onBack, state.canGoBack, stringResource(R.string.nav_back_cd), "nav_back_button") {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, modifier = Modifier.size(20.dp))
-                        }
-                        NavButton(onForward, state.canGoForward, stringResource(R.string.nav_forward_cd), "nav_forward_button") {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp))
-                        }
-                        NavButton(onHome, true, stringResource(R.string.nav_home_cd), "nav_home_button") {
-                            Icon(Icons.Outlined.Home, contentDescription = null, modifier = Modifier.size(21.dp))
-                        }
-                        NavButton(
-                            onReloadOrStop, !state.isHomeVisible,
-                            stringResource(if (state.isLoading) R.string.nav_stop_cd else R.string.nav_reload_cd),
-                            "nav_reload_button",
+                    if (!isExpanded && !state.isEditingOmnibox) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(if (state.isLoading) Icons.Rounded.Close else Icons.Rounded.Refresh,
-                                contentDescription = null, modifier = Modifier.size(20.dp))
+                            NavButton(onBack, state.canGoBack, stringResource(R.string.nav_back_cd), "nav_back_button") {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, modifier = Modifier.size(20.dp))
+                            }
+                            NavButton(onForward, state.canGoForward, stringResource(R.string.nav_forward_cd), "nav_forward_button") {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp))
+                            }
+                            NavButton(onHome, true, stringResource(R.string.nav_home_cd), "nav_home_button") {
+                                Icon(Icons.Outlined.Home, contentDescription = null, modifier = Modifier.size(21.dp))
+                            }
+                            NavButton(
+                                onReloadOrStop, !state.isHomeVisible,
+                                stringResource(if (state.isLoading) R.string.nav_stop_cd else R.string.nav_reload_cd),
+                                "nav_reload_button",
+                            ) {
+                                Icon(if (state.isLoading) Icons.Rounded.Close else Icons.Rounded.Refresh,
+                                    contentDescription = null, modifier = Modifier.size(20.dp))
+                            }
+                            BookmarkStarButton(
+                                isBookmarked = state.isCurrentPageBookmarked,
+                                enabled = !state.isHomeVisible,
+                                onClick = onBookmarkClick,
+                            )
+                            WorkspaceShellToggleButton(
+                                isDesktopShellEnabled = state.isDesktopShellEnabled,
+                                onClick = onToggleWorkspaceShell,
+                            )
                         }
-                        BookmarkStarButton(
-                            isBookmarked = state.isCurrentPageBookmarked,
-                            enabled = !state.isHomeVisible,
-                            onClick = onBookmarkClick,
-                        )
-                        WorkspaceShellToggleButton(
-                            isDesktopShellEnabled = state.isDesktopShellEnabled,
-                            onClick = onToggleWorkspaceShell,
-                        )
                     }
                 }
             }

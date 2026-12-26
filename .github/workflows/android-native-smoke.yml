@@ -65,7 +65,7 @@ jobs:
           set -e
           # Collect only the synthetic fixture captures regardless of assertion failure.
           for name in local-smoke.png local-smoke-home-before-tabs.png local-smoke-home-tabs.png local-smoke-before-tabs.png local-smoke-failure.png; do
-            if ! adb exec-out run-as com.aistudio.openbrowser.kvrpzm cat "files/$name" > "smoke-evidence/$name" 2>/dev/null || ! test -s "smoke-evidence/$name"; then
+            if ! adb exec-out run-as com.aistudio.openbrowser.kvrpzm cat "files/$name" > "smoke-evidence/$name" 2>/dev/null || ! test "$(head -c8 "smoke-evidence/$name" | od -An -t x1 | tr -d '[:space:]')" = '89504e470d0a1a0a'; then
               rm -f "smoke-evidence/$name"
             fi
           done
