@@ -59,10 +59,19 @@ jobs:
           set -euo pipefail
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          set +e
           adb shell am instrument -w -r -e class com.example.LocalBrowserSmokeTest com.aistudio.openbrowser.kvrpzm.test/androidx.test.runner.AndroidJUnitRunner | tee smoke-evidence/instrumentation.txt
+          instrument_status=${PIPESTATUS[0]}
+          set -e
+          # Collect only the synthetic fixture captures regardless of assertion failure.
+          for name in local-smoke.png local-smoke-home-before-tabs.png local-smoke-home-tabs.png local-smoke-before-tabs.png local-smoke-failure.png; do
+            if ! adb exec-out run-as com.aistudio.openbrowser.kvrpzm cat "files/$name" > "smoke-evidence/$name" 2>/dev/null || ! test -s "smoke-evidence/$name"; then
+              rm -f "smoke-evidence/$name"
+            fi
+          done
+          test "$instrument_status" -eq 0
           grep -F 'OK (1 test)' smoke-evidence/instrumentation.txt
-          adb exec-out run-as com.aistudio.openbrowser.kvrpzm cat files/local-smoke.png > smoke-evidence/actual-browser.png
-          test -s smoke-evidence/actual-browser.png
+          test -s smoke-evidence/local-smoke.png
       - name: Keep disposable evidence
         if: always()
         uses: actions/upload-artifact@v4

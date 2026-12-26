@@ -140,10 +140,10 @@ class LocalBrowserSmokeTest {
             captureFixtureScreenshot("local-smoke-failure.png")
             val count = ui.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
             val tags = listOf("toolbar_tabs_button", "tab_switcher_screen", "tabs_new_tab_fab", "bookmark_editor_sheet", "start_page_search_card", "incognito_start_page", "browser_menu_button")
-            println("Synthetic UI node counts: " + tags.joinToString { t ->
+            val counts = tags.joinToString { t ->
                 "$t=" + ui.onAllNodesWithTag(t, useUnmergedTree = true).fetchSemanticsNodes().size
-            })
-            throw AssertionError("Expected visible fixture UI tag '$tag' within 10 seconds (unmerged node count=$count)", error)
+            }
+            throw AssertionError("Expected visible fixture UI tag '$tag' within 10 seconds (unmerged node count=$count); synthetic node counts: $counts", error)
         }
         ui.onNodeWithTag(tag).assertIsDisplayed()
     }
@@ -179,6 +179,19 @@ class LocalBrowserSmokeTest {
                 val privateUrl = "$base/private"
                 ui.onNodeWithTag("start_page_search_card").assertIsDisplayed()
                 ui.onNodeWithTag("desktop_window_header").assertIsDisplayed()
+                // Probe the same tab control before any WebView is loaded or a
+                // bookmark sheet opens. If this passes but the later probe fails,
+                // the distinction is part of the diagnostic evidence.
+                waitForDisplayedTag("toolbar_tabs_button")
+                captureFixtureScreenshot("local-smoke-home-before-tabs.png")
+                ui.onNodeWithTag("toolbar_tabs_button").assertIsEnabled().performTouchInput { click(center) }
+                waitForDisplayedTag("tab_switcher_screen")
+                captureFixtureScreenshot("local-smoke-home-tabs.png")
+                ui.onNodeWithTag("tabs_back_button").performClick()
+                waitForDisplayedTag("start_page_search_card")
+                ui.waitUntil(10_000) {
+                    ui.onAllNodesWithTag("tab_switcher_screen", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+                }
                 visit(first, "start_page_search_card")
                 val regular = page(first)
                 assertEquals("\"Local browser fixture\"", js(regular, "document.querySelector('#headline').textContent"))
